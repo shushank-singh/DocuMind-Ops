@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DocuMind Ops</title>
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+    <div class="app-layout">
+        <aside class="sidebar">
+            <div class="sidebar-header">
+                <h2>DocuMind Ops</h2>
+                <form action="/chats/new" method="post">
+                    <button type="submit" class="btn-new">+ New Chat</button>
+                </form>
+            </div>
+            <nav class="chat-list">
+                {% for chat in conversations %}
+                    <a href="/?chat_id={{ chat.id }}"
+                       class="chat-item {% if active_chat and active_chat.id == chat.id %}active{% endif %}">
+                        {{ chat.title }}
+                    </a>
+                {% else %}
+                    <p class="empty-hint">No chats yet. Start one!</p>
+                {% endfor %}
+            </nav>
+        </aside>
+
+        <main class="chat-area">
+            {% if active_chat %}
+                <header class="chat-header">
+                    <h3>{{ active_chat.title }}</h3>
+                </header>
+
+                <section class="messages">
+                    {% for msg in messages %}
+                        <div class="message {{ msg.role }}">
+                            <div class="message-role">{{ msg.role | capitalize }}</div>
+                            <div class="message-content">{{ msg.content }}</div>
+                        </div>
+                    {% else %}
+                        <div class="empty-chat">Send a message below to start the conversation.</div>
+                    {% endfor %}
+                </section>
+
+                <form class="chat-input-form" action="/chats/{{ active_chat.id }}/send" method="post">
+                    <input type="text" name="content" placeholder="Ask DocuMind anything..." required autocomplete="off">
+                    <button type="submit">Send</button>
+                </form>
+            {% else %}
+                <div class="empty-chat">
+                    <p>Click <strong>+ New Chat</strong> on the left to begin.</p>
+                </div>
+            {% endif %}
+        </main>
+    </div>
+</body>
+</html>
