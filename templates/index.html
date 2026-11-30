@@ -3,71 +3,217 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>DocuMind Ops</title>
+    <title>DocuMind Ops — AI Studio</title>
     <link rel="stylesheet" href="/static/style.css">
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
 </head>
 <body>
-    <div class="app-layout">
-        <aside class="sidebar">
-            <div class="sidebar-header">
-                <h2>DocuMind Ops</h2>
-                <form action="/chats/new" method="post">
-                    <button type="submit" class="btn-new">+ New Chat</button>
-                </form>
-                <form action="/documents/upload" method="post" enctype="multipart/form-data" style="margin-top: 10px;">
-                    {% if active_chat %}<input type="hidden" name="chat_id" value="{{ active_chat.id }}">{% endif %}
-                    <input type="file" name="file" accept=".pdf,.txt,.md" required style="width: 100%; font-size: 0.8rem; margin-bottom: 6px;">
-                    <button type="submit" class="btn-new" style="background-color: #0f766e;">Upload Doc ({{ doc_chunks }} chunks)</button>
-                </form>
+    <div class="studio-shell">
+        <!-- Left Knowledge & Session Rail -->
+        <aside class="rail">
+            <div class="brand">
+                <div class="brand-dot"></div>
+                <div>
+                    <h1>DocuMind <span>Ops</span></h1>
+                    <p class="brand-sub">Qwen 2.5 · FAISS · Agent</p>
+                </div>
             </div>
-            <nav class="chat-list">
+
+            <form action="/chats/new" method="post">
+                <button type="submit" class="btn-primary">+ New Chat</button>
+            </form>
+
+            <input type="text" id="chatSearch" class="search-input" placeholder="Search chats...">
+
+            <nav class="session-list" id="sessionList">
                 {% for chat in conversations %}
-                    <a href="/?chat_id={{ chat.id }}"
-                       class="chat-item {% if active_chat and active_chat.id == chat.id %}active{% endif %}">
-                        {{ chat.title }}
-                    </a>
+                    <div class="session-row {% if active_chat and active_chat.id == chat.id %}active{% endif %}">
+                        <a href="/?chat_id={{ chat.id }}" class="session-link">{{ chat.title }}</a>
+                        <form action="/chats/{{ chat.id }}/delete" method="post" class="delete-form">
+                            <button type="submit" class="btn-del" title="Delete session">&times;</button>
+                        </form>
+                    </div>
                 {% else %}
-                    <p class="empty-hint">No chats yet. Start one!</p>
+                    <p class="empty-hint">No sessions yet.</p>
                 {% endfor %}
             </nav>
         </aside>
 
-        <main class="chat-area">
+        <!-- Main Studio Workspace -->
+        <main class="workspace">
             {% if active_chat %}
-                <header class="chat-header">
-                    <h3>{{ active_chat.title }}</h3>
+                <header class="topbar">
+                    <div class="topbar-title">
+                        <span class="status-pill">Ready</span>
+                        <h2>{{ active_chat.title }}</h2>
+                    </div>
+                    <div class="topbar-actions">
+                        <button type="button" class="btn-ghost" onclick="toggleParams()">⚙ Parameters</button>
+                        <form action="/chats/{{ active_chat.id }}/delete" method="post" style="display:inline;">
+                            <button type="submit" class="btn-ghost btn-danger-ghost" title="Delete this chat">🗑 Delete Chat</button>
+                        </form>
+                    </div>
                 </header>
 
-                <section class="messages">
+                <!-- Collapsible Sampling Parameters Drawer -->
+                <div id="paramsDrawer" class="params-drawer hidden">
+                    <label>Temperature <input form="sendForm" type="number" name="temperature" value="0.7" min="0" max="2" step="0.1"></label>
+                    <label>Top-P <input form="sendForm" type="number" name="top_p" value="0.9" min="0.1" max="1" step="0.05"></label>
+                    <label>Max Tokens <input form="sendForm" type="number" name="max_new_tokens" value="400" min="20" max="1000" step="20"></label>
+                </div>
+
+                <section class="feed" id="messageFeed">
                     {% for msg in messages %}
-                        <div class="message {{ msg.role }}">
-                            <div class="message-role">{{ msg.role | capitalize }}</div>
-                            <div class="message-content">{{ msg.content }}</div>
-                        </div>
+                        <article class="card-msg {{ msg.role }}">
+                            <div class="card-avatar">{{ "YOU" if msg.role == "user" else "AI" }}</div>
+                            <div class="card-body">
+                                <div class="card-meta">
+                                    <span>{{ "You" if msg.role == "user" else "DocuMind Ops" }}</span>
+                                    <div class="msg-actions">
+                                        <button type="button" class="btn-mini" onclick="copyText(this)">Copy</button>
+                                        {% if msg.role == "assistant" and loop.last %}
+                                            <form action="/chats/{{ active_chat.id }}/regenerate" method="post" style="display:inline;">
+                                                <button type="submit" class="btn-mini">↻ Regenerate</button>
+                                            </form>
+                                        {% endif %}
+                                    </div>
+                                </div>
+                                <div class="markdown-body" data-raw="{{ msg.content | e }}">{{ msg.content }}</div>
+                            </div>
+                        </article>
                     {% else %}
-                        <div class="empty-chat">Send a message below to start the conversation.</div>
+                        <div class="welcome-stage">
+                            <h3>Where should we start?</h3>
+                            <div class="prompt-chips">
+                                <button type="button" class="chip" onclick="usePrompt('Explain attention mechanism in Transformers simply')">Explain Transformers simply</button>
+                                <button type="button" class="chip" onclick="usePrompt('Calculate 125 * 48', 'agent')">Calculate 125 * 48</button>
+                                <button type="button" class="chip" onclick="usePrompt('How many conversations are in the database?', 'agent')">Check DB stats</button>
+                                <button type="button" class="chip" onclick="usePrompt('Summarize the uploaded document', 'rag')">Summarize my doc</button>
+                            </div>
+                        </div>
                     {% endfor %}
+                    <div id="thinkingIndicator" class="thinking hidden">
+                        <span class="dot"></span><span class="dot"></span><span class="dot"></span> Generating response...
+                    </div>
                 </section>
 
-                <form class="chat-input-form" action="/chats/{{ active_chat.id }}/send" method="post">
-                    <div class="sampling-controls">
-                        <label>Temp: <input type="number" name="temperature" value="0.7" min="0" max="2" step="0.1"></label>
-                        <label>Top-P: <input type="number" name="top_p" value="0.9" min="0.1" max="1" step="0.05"></label>
-                        <label>Max Tokens: <input type="number" name="max_new_tokens" value="150" min="20" max="500" step="10"></label>
-                        <label><input type="checkbox" name="use_rag" value="true" {% if doc_chunks > 0 %}checked{% endif %}> Use RAG</label>
-                        <label><input type="checkbox" name="use_agent" value="true"> Use Agent</label>
-                    </div>
-                    <div class="input-row">
-                        <input type="text" name="content" placeholder="Ask DocuMind anything..." required autocomplete="off">
-                        <button type="submit">Send</button>
-                    </div>
-                </form>
+                <footer class="composer-wrap">
+                    <form id="sendForm" class="composer-shell" action="/chats/{{ active_chat.id }}/send" method="post" enctype="multipart/form-data" onsubmit="showThinking()">
+                        <div class="mode-switch">
+                            <label class="mode-tab"><input type="radio" name="mode" value="chat" {% if doc_chunks == 0 %}checked{% endif %}><span>Chat</span></label>
+                            <label class="mode-tab"><input type="radio" name="mode" value="rag" {% if doc_chunks > 0 %}checked{% endif %}><span>RAG{% if doc_chunks > 0 %} ({{ doc_chunks }}){% endif %}</span></label>
+                            <label class="mode-tab"><input type="radio" name="mode" value="agent"><span>Agent</span></label>
+                            <span id="attachedFileName" class="attached-badge hidden"></span>
+                        </div>
+                        <div class="composer-pill">
+                            <label class="btn-attach" title="Attach PDF / TXT / MD">
+                                +
+                                <input type="file" name="file" accept=".pdf,.txt,.md" onchange="onAttachFile(this)">
+                            </label>
+                            <textarea id="promptInput" name="content" rows="1" placeholder="Ask DocuMind..." required></textarea>
+                            <button type="submit" class="btn-send" id="sendBtn" title="Send">↑</button>
+                        </div>
+                    </form>
+                </footer>
             {% else %}
-                <div class="empty-chat">
-                    <p>Click <strong>+ New Chat</strong> on the left to begin.</p>
+                <div class="welcome-stage">
+                    <h3>Welcome to DocuMind Ops</h3>
+                    <p>Click <strong>+ New Session</strong> on the left to start.</p>
                 </div>
             {% endif %}
         </main>
     </div>
+
+    <script>
+        document.querySelectorAll('.markdown-body').forEach(el => {
+            const raw = el.getAttribute('data-raw') || el.textContent;
+            if (window.marked) {
+                el.innerHTML = marked.parse(raw);
+            }
+            el.querySelectorAll('pre').forEach(pre => {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'copy-code-btn';
+                btn.textContent = 'Copy code';
+                btn.onclick = () => {
+                    navigator.clipboard.writeText(pre.innerText);
+                    btn.textContent = 'Copied!';
+                    setTimeout(() => btn.textContent = 'Copy code', 1500);
+                };
+                pre.appendChild(btn);
+            });
+        });
+
+        const feed = document.getElementById('messageFeed');
+        if (feed) feed.scrollTop = feed.scrollHeight;
+
+        const input = document.getElementById('promptInput');
+        if (input) {
+            input.addEventListener('input', () => {
+                input.style.height = 'auto';
+                input.style.height = Math.min(input.scrollHeight, 160) + 'px';
+            });
+            input.addEventListener('keydown', e => {
+                if (e.key === 'Enter' && !e.shiftKey) {
+                    e.preventDefault();
+                    if (input.value.trim()) {
+                        showThinking();
+                        document.getElementById('sendForm').submit();
+                    }
+                }
+            });
+        }
+
+        const search = document.getElementById('chatSearch');
+        if (search) {
+            search.addEventListener('input', () => {
+                const q = search.value.toLowerCase();
+                document.querySelectorAll('.session-row').forEach(row => {
+                    const text = row.querySelector('.session-link').textContent.toLowerCase();
+                    row.style.display = text.includes(q) ? 'flex' : 'none';
+                });
+            });
+        }
+
+        function toggleParams() {
+            document.getElementById('paramsDrawer')?.classList.toggle('hidden');
+        }
+
+        function showThinking() {
+            document.getElementById('thinkingIndicator')?.classList.remove('hidden');
+            const btn = document.getElementById('sendBtn');
+            if (btn) { btn.disabled = true; btn.textContent = '...'; }
+            if (feed) feed.scrollTop = feed.scrollHeight;
+        }
+
+        function copyText(btn) {
+            const body = btn.closest('.card-body').querySelector('.markdown-body');
+            navigator.clipboard.writeText(body.getAttribute('data-raw') || body.innerText);
+            btn.textContent = 'Copied!';
+            setTimeout(() => btn.textContent = 'Copy', 1500);
+        }
+
+        function usePrompt(text, mode = 'chat') {
+            const radio = document.querySelector(`input[name="mode"][value="${mode}"]`);
+            if (radio) radio.checked = true;
+            if (input) {
+                input.value = text;
+                showThinking();
+                document.getElementById('sendForm').submit();
+            }
+        }
+
+        function onAttachFile(fileInput) {
+            const badge = document.getElementById('attachedFileName');
+            if (fileInput.files && fileInput.files[0]) {
+                badge.textContent = '📎 ' + fileInput.files[0].name;
+                badge.classList.remove('hidden');
+                const ragRadio = document.querySelector('input[name="mode"][value="rag"]');
+                if (ragRadio) ragRadio.checked = true;
+            } else {
+                badge.classList.add('hidden');
+            }
+        }
+    </script>
 </body>
 </html>

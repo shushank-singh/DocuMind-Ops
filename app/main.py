@@ -58,7 +58,7 @@ def home(request: Request, chat_id: int | None = None, db: Session = Depends(get
             "conversations": conversations,
             "active_chat": active_chat,
             "messages": messages,
-            "doc_chunks": len(rag_service.chunks),
+            "doc_chunks": rag_service.chunk_count(active_chat.id) if active_chat else 0,
         },
     )
 
@@ -72,24 +72,71 @@ def create_chat(db: Session = Depends(get_db)):
     return RedirectResponse(url=f"/?chat_id={chat.id}", status_code=303)
 
 
+@app.post("/chats/{chat_id}/delete")
+def delete_chat(chat_id: int, db: Session = Depends(get_db)):
+    chat = db.query(Conversation).filter(Conversation.id == chat_id).first()
+    if chat:
+        db.delete(chat)
+        db.commit()
+    return RedirectResponse(url="/", status_code=303)
+
+
+@app.post("/chats/{chat_id}/regenerate")
+def regenerate_last(
+    chat_id: int,
+    temperature: float = Form(0.7),
+    top_p: float = Form(0.9),
+    max_new_tokens: int = Form(400),
+    db: Session = Depends(get_db),
+):
+    messages = (
+        db.query(Message)
+        .filter(Message.conversation_id == chat_id)
+        .order_by(Message.created_at.asc())
+        .all()
+    )
+    if not messages:
+        return RedirectResponse(url=f"/?chat_id={chat_id}", status_code=303)
+
+    if messages[-1].role == "assistant":
+        db.delete(messages[-1])
+        db.commit()
+        messages = messages[:-1]
+
+    history = [{"role": m.role, "content": m.content} for m in messages]
+    if history:
+        result = llm_service.generate_reply(
+            history=history,
+            temperature=temperature,
+            top_p=top_p,
+            max_new_tokens=max_new_tokens,
+        )
+        db.add(Message(conversation_id=chat_id, role="assistant", content=result["reply"]))
+        db.commit()
+
+    return RedirectResponse(url=f"/?chat_id={chat_id}", status_code=303)
+
+
 @app.post("/documents/upload")
 async def upload_document(file: UploadFile = File(...), chat_id: int | None = Form(None)):
     raw_bytes = await file.read()
-    rag_service.add_document(file.filename or "document.txt", raw_bytes)
+    rag_service.add_document(file.filename or "document.txt", raw_bytes, chat_id=chat_id or 0)
     target = f"/?chat_id={chat_id}" if chat_id else "/"
     return RedirectResponse(url=target, status_code=303)
 
 
 @app.post("/chats/{chat_id}/send")
-def send_message(
+async def send_message(
     request: Request,
     chat_id: int,
     content: str = Form(...),
     temperature: float = Form(0.7),
     top_p: float = Form(0.9),
-    max_new_tokens: int = Form(150),
+    max_new_tokens: int = Form(400),
+    mode: str = Form("chat"),
     use_rag: bool = Form(False),
     use_agent: bool = Form(False),
+    file: UploadFile | None = File(None),
     db: Session = Depends(get_db),
 ):
     client_ip = request.client.host if request.client else "unknown"
@@ -113,23 +160,32 @@ def send_message(
         .order_by(Message.created_at.asc())
         .all()
     )
-    mode = "agent" if use_agent else ("rag" if use_rag and rag_service.chunks else "chat")
+    if file and file.filename:
+        raw_bytes = await file.read()
+        if raw_bytes:
+            rag_service.add_document(file.filename, raw_bytes, chat_id=chat_id)
+            use_rag = True
+
+    use_agent = use_agent or (mode == "agent")
+    use_rag = use_rag or (mode == "rag")
+    chat_chunks = rag_service.chunk_count(chat_id)
+    resolved_mode = "agent" if use_agent else ("rag" if use_rag and chat_chunks else "chat")
     start_time = time.perf_counter()
     cached_hit = False
 
-    cached_result = response_cache.get(mode, clean_text)
+    cached_result = response_cache.get(resolved_mode, clean_text) if not (file and file.filename) else None
     if cached_result is not None:
         result = cached_result
         cached_hit = True
     elif use_agent:
         result = run_agent(clean_text, db=db, temperature=temperature, max_new_tokens=max_new_tokens)
-        response_cache.set(mode, clean_text, result)
+        response_cache.set(resolved_mode, clean_text, result)
     else:
         history = [{"role": m.role, "content": m.content} for m in past_messages]
 
         prompt_content = clean_text
-        if use_rag and rag_service.chunks:
-            hits = rag_service.search(clean_text, top_k=3)
+        if use_rag and chat_chunks:
+            hits = rag_service.search(clean_text, chat_id=chat_id, top_k=3)
             context_block = "\n".join(f"[{h['source']} | score={h['score']}] {h['text']}" for h in hits)
             prompt_content = f"Use this context to answer:\n{context_block}\n\nQuestion: {clean_text}"
 
@@ -141,19 +197,18 @@ def send_message(
             top_p=top_p,
             max_new_tokens=max_new_tokens,
         )
-        response_cache.set(mode, clean_text, result)
+        response_cache.set(resolved_mode, clean_text, result)
 
     latency_ms = round((time.perf_counter() - start_time) * 1000, 1)
-    cache_tag = " | CACHED" if cached_hit else ""
 
     user_msg = Message(conversation_id=chat_id, role="user", content=clean_text)
     assistant_msg = Message(
         conversation_id=chat_id,
         role="assistant",
-        content=f"{result['reply']}\n\n[Tokens: {result['input_tokens']} in / {result['output_tokens']} out | {latency_ms} ms{cache_tag}]",
+        content=result["reply"],
     )
     log_entry = RequestLog(
-        mode=mode,
+        mode=resolved_mode,
         prompt=clean_text,
         input_tokens=result["input_tokens"],
         output_tokens=result["output_tokens"],

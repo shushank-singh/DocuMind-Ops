@@ -1,7 +1,7 @@
 import torch
 from transformers import AutoModelForCausalLM, AutoTokenizer
 
-MODEL_NAME = "HuggingFaceTB/SmolLM2-135M-Instruct"
+MODEL_NAME = "Qwen/Qwen2.5-0.5B-Instruct"
 SYSTEM_PROMPT = "You are DocuMind Ops, a helpful and concise AI assistant."
 
 
@@ -31,7 +31,7 @@ class LLMService:
         temperature: float = 0.7,
         top_p: float = 0.9,
         top_k: int = 50,
-        max_new_tokens: int = 150,
+        max_new_tokens: int = 400,
     ) -> dict:
         """Generate an assistant reply and return text + token usage stats."""
         self.load()

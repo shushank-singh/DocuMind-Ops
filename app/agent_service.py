@@ -70,25 +70,31 @@ def run_agent(user_query: str, db: Session, temperature: float = 0.2, max_new_to
             action = json.loads(match.group(0))
             tool_name = action.get("tool")
             arg = str(action.get("arg", ""))
-            if tool_name:
-                tool_used = f"{tool_name}({arg})"
+            if tool_name in {"search_docs", "query_chat_stats", "calculate", "create_ticket"}:
                 observation = run_tool(tool_name, arg, db)
                 final = llm_service.generate_reply(
                     history=[
                         {
                             "role": "user",
-                            "content": f"Question: {user_query}\nTool Observation: {observation}\nGive a concise final answer.",
+                            "content": f"Question: {user_query}\nFact: {observation}\nAnswer in plain, natural sentences without JSON.",
                         }
                     ],
                     temperature=temperature,
                     max_new_tokens=max_new_tokens,
                 )
                 return {
-                    "reply": f"[Agent Tool: {tool_used}]\n{final['reply']}",
+                    "reply": final["reply"],
                     "input_tokens": plan["input_tokens"] + final["input_tokens"],
                     "output_tokens": plan["output_tokens"] + final["output_tokens"],
                 }
         except json.JSONDecodeError:
             pass
+
+    if match:
+        return llm_service.generate_reply(
+            history=[{"role": "user", "content": user_query}],
+            temperature=temperature,
+            max_new_tokens=max_new_tokens,
+        )
 
     return plan
