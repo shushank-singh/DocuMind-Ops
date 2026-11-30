@@ -30,11 +30,15 @@ class LLMService:
         )
         with urllib.request.urlopen(req, timeout=15) as resp:
             models = [m["id"] for m in json.loads(resp.read().decode("utf-8")).get("data", [])]
+        chat_models = [
+            m for m in models
+            if not any(bad in m.lower() for bad in ("orpheus", "whisper", "guard", "tts", "playai"))
+        ]
         for preferred in ("llama-3.1-8b-instant", "llama-3.3-70b-versatile", "llama3-8b-8192", "gemma2-9b-it"):
-            if preferred in models:
+            if preferred in chat_models:
                 self._cloud_model = preferred
                 return preferred
-        self._cloud_model = models[0] if models else "llama-3.1-8b-instant"
+        self._cloud_model = chat_models[0] if chat_models else (models[0] if models else "llama-3.1-8b-instant")
         return self._cloud_model
 
     def load(self) -> None:
