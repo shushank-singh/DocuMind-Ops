@@ -1,4 +1,5 @@
 import time
+import uuid
 from contextlib import asynccontextmanager
 from fastapi import Depends, FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import HTMLResponse, RedirectResponse
@@ -32,14 +33,35 @@ def generate_placeholder_reply(user_message: str) -> str:
     )
 
 
+SESSION_COOKIE = "documind_uid"
+
+
+def get_session_id(request: Request) -> tuple[str, bool]:
+    """Return (session_id, is_new) from cookie or generate a new one."""
+    sid = request.cookies.get(SESSION_COOKIE)
+    if sid:
+        return sid, False
+    return uuid.uuid4().hex, True
+
+
 @app.api_route("/", methods=["GET", "HEAD"], response_class=HTMLResponse)
 def home(request: Request, chat_id: int | None = None, db: Session = Depends(get_db)):
-    conversations = db.query(Conversation).order_by(Conversation.created_at.desc()).all()
+    sid, is_new = get_session_id(request)
+    conversations = (
+        db.query(Conversation)
+        .filter(Conversation.session_id == sid)
+        .order_by(Conversation.created_at.desc())
+        .all()
+    )
 
     active_chat = None
     messages = []
     if chat_id is not None:
-        active_chat = db.query(Conversation).filter(Conversation.id == chat_id).first()
+        active_chat = (
+            db.query(Conversation)
+            .filter(Conversation.id == chat_id, Conversation.session_id == sid)
+            .first()
+        )
     elif conversations:
         active_chat = conversations[0]
 
@@ -51,7 +73,7 @@ def home(request: Request, chat_id: int | None = None, db: Session = Depends(get
             .all()
         )
 
-    return templates.TemplateResponse(
+    resp = templates.TemplateResponse(
         request=request,
         name="index.html",
         context={
@@ -61,20 +83,28 @@ def home(request: Request, chat_id: int | None = None, db: Session = Depends(get
             "doc_chunks": rag_service.chunk_count(active_chat.id) if active_chat else 0,
         },
     )
+    if is_new:
+        resp.set_cookie(SESSION_COOKIE, sid, httponly=True, max_age=60 * 60 * 24 * 30, samesite="lax")
+    return resp
 
 
 @app.post("/chats/new")
-def create_chat(db: Session = Depends(get_db)):
-    chat = Conversation(title="New Chat")
+def create_chat(request: Request, db: Session = Depends(get_db)):
+    sid, is_new = get_session_id(request)
+    chat = Conversation(session_id=sid, title="New Chat")
     db.add(chat)
     db.commit()
     db.refresh(chat)
-    return RedirectResponse(url=f"/?chat_id={chat.id}", status_code=303)
+    resp = RedirectResponse(url=f"/?chat_id={chat.id}", status_code=303)
+    if is_new:
+        resp.set_cookie(SESSION_COOKIE, sid, httponly=True, max_age=60 * 60 * 24 * 30, samesite="lax")
+    return resp
 
 
 @app.post("/chats/{chat_id}/delete")
-def delete_chat(chat_id: int, db: Session = Depends(get_db)):
-    chat = db.query(Conversation).filter(Conversation.id == chat_id).first()
+def delete_chat(request: Request, chat_id: int, db: Session = Depends(get_db)):
+    sid, _ = get_session_id(request)
+    chat = db.query(Conversation).filter(Conversation.id == chat_id, Conversation.session_id == sid).first()
     if chat:
         db.delete(chat)
         db.commit()
@@ -83,12 +113,17 @@ def delete_chat(chat_id: int, db: Session = Depends(get_db)):
 
 @app.post("/chats/{chat_id}/regenerate")
 def regenerate_last(
+    request: Request,
     chat_id: int,
     temperature: float = Form(0.7),
     top_p: float = Form(0.9),
     max_new_tokens: int = Form(400),
     db: Session = Depends(get_db),
 ):
+    sid, _ = get_session_id(request)
+    chat = db.query(Conversation).filter(Conversation.id == chat_id, Conversation.session_id == sid).first()
+    if not chat:
+        return RedirectResponse(url="/", status_code=303)
     messages = (
         db.query(Message)
         .filter(Message.conversation_id == chat_id)
@@ -143,7 +178,8 @@ async def send_message(
     if not rate_limiter.allow(client_ip):
         raise HTTPException(status_code=429, detail="Rate limit exceeded. Try again in a minute.")
 
-    chat = db.query(Conversation).filter(Conversation.id == chat_id).first()
+    sid, _ = get_session_id(request)
+    chat = db.query(Conversation).filter(Conversation.id == chat_id, Conversation.session_id == sid).first()
     if not chat:
         return RedirectResponse(url="/", status_code=303)
 

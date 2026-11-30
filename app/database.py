@@ -1,5 +1,5 @@
 from datetime import datetime, timezone
-from sqlalchemy import Boolean, Column, DateTime, Float, ForeignKey, Integer, String, Text, create_engine
+from sqlalchemy import Boolean, Column, DateTime, Float, ForeignKey, Integer, String, Text, create_engine, text
 from sqlalchemy.orm import declarative_base, relationship, sessionmaker
 
 DATABASE_URL = "sqlite:///./documind.db"
@@ -13,6 +13,7 @@ class Conversation(Base):
     __tablename__ = "conversations"
 
     id = Column(Integer, primary_key=True, index=True)
+    session_id = Column(String(64), index=True, nullable=False, default="default")
     title = Column(String(200), default="New Chat")
     created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
 
@@ -46,6 +47,11 @@ class RequestLog(Base):
 
 def init_db() -> None:
     Base.metadata.create_all(bind=engine)
+    with engine.connect() as conn:
+        cols = [row[1] for row in conn.execute(text("PRAGMA table_info(conversations)")).fetchall()]
+        if "session_id" not in cols:
+            conn.execute(text("ALTER TABLE conversations ADD COLUMN session_id VARCHAR(64) NOT NULL DEFAULT 'default'"))
+            conn.commit()
 
 
 def get_db():
