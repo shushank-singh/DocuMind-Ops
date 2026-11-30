@@ -3,9 +3,11 @@ import time
 import uuid
 from contextlib import asynccontextmanager
 from fastapi import Depends, FastAPI, File, Form, HTTPException, Request, UploadFile
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
+from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from app.agent_service import run_agent
@@ -22,6 +24,12 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(title="DocuMind Ops", lifespan=lifespan)
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 app.mount("/static", StaticFiles(directory="static"), name="static")
 templates = Jinja2Templates(directory="templates")
 
@@ -312,3 +320,33 @@ async def send_message(
     if is_new:
         resp.set_cookie(SESSION_COOKIE, sid, httponly=True, max_age=60 * 60 * 24 * 30, samesite="lax")
     return resp
+
+
+class AskRequest(BaseModel):
+    question: str
+    temperature: float = 0.7
+    max_new_tokens: int = 1024
+
+
+@app.post("/api/ask")
+def api_ask(request: Request, body: AskRequest):
+    """Public JSON API endpoint so external apps (like Learning Platform) can use DocuMind Ops."""
+    client_ip = request.client.host if request.client else "unknown"
+    if not rate_limiter.allow(client_ip):
+        raise HTTPException(status_code=429, detail="Rate limit exceeded.")
+
+    clean_q = body.question.strip()
+    if not clean_q:
+        raise HTTPException(status_code=400, detail="Question cannot be empty.")
+
+    cached = response_cache.get("api", clean_q)
+    if cached is not None:
+        return JSONResponse({"reply": cached["reply"], "cached": True})
+
+    result = llm_service.generate_reply(
+        history=[{"role": "user", "content": clean_q}],
+        temperature=body.temperature,
+        max_new_tokens=body.max_new_tokens,
+    )
+    response_cache.set("api", clean_q, result)
+    return JSONResponse({"reply": result["reply"], "cached": False})
