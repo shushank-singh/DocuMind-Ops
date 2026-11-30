@@ -119,7 +119,7 @@
                 </section>
 
                 <footer class="composer-wrap">
-                    <form id="sendForm" class="composer-shell" action="/chats/{{ active_chat.id }}/send" method="post" enctype="multipart/form-data" onsubmit="handleSend()">
+                    <form id="sendForm" class="composer-shell" action="/chats/{{ active_chat.id }}/send" method="post" enctype="multipart/form-data" onsubmit="return submitChat(event)">
                         <div class="mode-switch">
                             <label class="mode-tab"><input type="radio" name="mode" value="chat" {% if doc_chunks == 0 %}checked{% endif %} onchange="updatePlaceholder('chat')"><span>Chat</span></label>
                             <label class="mode-tab"><input type="radio" name="mode" value="rag" {% if doc_chunks > 0 %}checked{% endif %} onchange="updatePlaceholder('rag')"><span>RAG{% if doc_chunks > 0 %} ({{ doc_chunks }}){% endif %}</span></label>
@@ -188,8 +188,7 @@
                 if (e.key === 'Enter' && !e.shiftKey) {
                     e.preventDefault();
                     if (input.value.trim()) {
-                        handleSend();
-                        document.getElementById('sendForm').submit();
+                        submitChat(e);
                     }
                 }
             });
@@ -240,29 +239,75 @@
             else input.placeholder = 'Ask DocuMind anything...';
         }
 
-        function handleSend() {
+        async function submitChat(e) {
+            if (e) e.preventDefault();
+            const form = document.getElementById('sendForm');
+            if (!form || !input || !input.value.trim()) return false;
+
+            const userText = input.value.trim();
+            const formData = new FormData(form);
+            input.value = '';
+            input.style.height = 'auto';
+            clearAttachedFile();
+
             const welcome = document.getElementById('welcomeStage');
             if (welcome) welcome.classList.add('hidden');
 
-            // Optimistic user bubble
-            if (feed && input && input.value.trim()) {
-                const bubble = document.createElement('article');
-                bubble.className = 'card-msg user';
-                bubble.innerHTML = `
+            const thinking = document.getElementById('thinkingIndicator');
+            if (feed) {
+                const userBubble = document.createElement('article');
+                userBubble.className = 'card-msg user';
+                userBubble.innerHTML = `
                     <div class="card-avatar">YOU</div>
                     <div class="card-body">
                         <div class="card-meta"><span>You</span></div>
                         <div class="markdown-body"></div>
                     </div>`;
-                bubble.querySelector('.markdown-body').textContent = input.value.trim();
-                const thinking = document.getElementById('thinkingIndicator');
-                feed.insertBefore(bubble, thinking);
+                userBubble.querySelector('.markdown-body').textContent = userText;
+                feed.insertBefore(userBubble, thinking);
                 thinking?.classList.remove('hidden');
                 feed.scrollTop = feed.scrollHeight;
             }
 
             const btn = document.getElementById('sendBtn');
             if (btn) { btn.disabled = true; btn.textContent = '...'; }
+
+            try {
+                const res = await fetch(form.action, {
+                    method: 'POST',
+                    body: formData,
+                    headers: { 'Accept': 'application/json' }
+                });
+                const data = await res.json();
+                thinking?.classList.add('hidden');
+
+                if (feed && data.reply) {
+                    const aiBubble = document.createElement('article');
+                    aiBubble.className = 'card-msg assistant';
+                    aiBubble.innerHTML = `
+                        <div class="card-avatar">AI</div>
+                        <div class="card-body">
+                            <div class="card-meta">
+                                <span>DocuMind Ops</span>
+                                <div class="msg-actions">
+                                    <button type="button" class="btn-mini" onclick="copyText(this)">Copy</button>
+                                </div>
+                            </div>
+                            <div class="markdown-body"></div>
+                        </div>`;
+                    const mdEl = aiBubble.querySelector('.markdown-body');
+                    mdEl.setAttribute('data-raw', data.reply);
+                    mdEl.innerHTML = window.marked ? marked.parse(data.reply) : data.reply;
+                    feed.insertBefore(aiBubble, thinking);
+                    feed.scrollTop = feed.scrollHeight;
+                }
+            } catch (err) {
+                thinking?.classList.add('hidden');
+                showToast('Error sending message. Please try again.');
+            } finally {
+                if (btn) { btn.disabled = false; btn.textContent = '↑'; }
+            }
+            return false;
         }
 
         function copyText(btn) {
@@ -276,8 +321,7 @@
             if (radio) radio.checked = true;
             if (input) {
                 input.value = text;
-                handleSend();
-                document.getElementById('sendForm').submit();
+                submitChat();
             }
         }
 

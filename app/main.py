@@ -2,7 +2,7 @@ import time
 import uuid
 from contextlib import asynccontextmanager
 from fastapi import Depends, FastAPI, File, Form, HTTPException, Request, UploadFile
-from fastapi.responses import HTMLResponse, RedirectResponse
+from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from sqlalchemy.orm import Session
@@ -254,4 +254,8 @@ async def send_message(
 
     db.add_all([user_msg, assistant_msg, log_entry])
     db.commit()
+
+    if "application/json" in request.headers.get("accept", ""):
+        return JSONResponse({"reply": result["reply"], "title": chat.title})
+
     return RedirectResponse(url=f"/?chat_id={chat_id}", status_code=303)
