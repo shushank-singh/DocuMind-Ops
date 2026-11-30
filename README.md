@@ -1,0 +1,48 @@
+# DocuMind Ops
+
+An end-to-end **Enterprise AI Knowledge, Agent & LLMOps Platform** built with **FastAPI**, **Flask**, **SQLite/SQLAlchemy**, **Hugging Face Transformers**, **FAISS**, **PEFT/LoRA**, **Java**, and **Docker**.
+
+## Architecture & Features
+
+- **Core Web & Database (`app/main.py`, `app/database.py`, `templates/index.html`)**
+  - FastAPI async web app with Jinja2 templates and SQLite persistence (`Conversation`, `Message`, `RequestLog`).
+- **Local LLM Inference (`app/llm_service.py`)**
+  - Runs `HuggingFaceTB/SmolLM2-135M-Instruct` locally with `AutoTokenizer` chat templates, token counting, and live sampling controls (`temperature`, `top_p`, `max_new_tokens`).
+- **RAG Pipeline (`app/rag_service.py`)**
+  - Upload `.pdf`, `.txt`, or `.md` files, split into overlapping chunks, embed with `all-MiniLM-L6-v2`, and search via **FAISS**.
+- **AI Agent & Tool Use (`app/agent_service.py`)**
+  - ReAct-style agent loop with `search_docs`, `query_chat_stats`, `calculate`, and `create_ticket` tools.
+- **LLMOps & Monitoring (`app/ops_service.py`, `ops_dashboard.py`, `Dockerfile`)**
+  - In-memory TTL response caching, sliding-window rate limiting, latency/token logging, a **Flask** monitoring dashboard, and Docker support.
+- **Fine-Tuning, Evaluation & Java Microservice (`finetune_lora.py`, `evaluate_rag.py`, `java-ticket-service/TicketServer.java`)**
+  - LoRA SFT fine-tuning with `peft`, RAG retrieval/faithfulness evaluation, and a Java HTTP ticketing service.
+
+## Quick Start
+
+1. **Install dependencies:**
+   ```powershell
+   pip install -r requirements.txt
+   ```
+
+2. **Start the Java Ticket Microservice (optional, for agent `create_ticket` tool):**
+   ```powershell
+   java java-ticket-service/TicketServer.java
+   ```
+
+3. **Start the FastAPI Chat + RAG + Agent app:**
+   ```powershell
+   uvicorn app.main:app --reload
+   ```
+   Open `http://127.0.0.1:8000`.
+
+4. **Start the Flask LLMOps Dashboard:**
+   ```powershell
+   python ops_dashboard.py
+   ```
+   Open `http://127.0.0.1:5000`.
+
+5. **Run RAG Evaluation or LoRA Fine-Tuning:**
+   ```powershell
+   python evaluate_rag.py
+   python finetune_lora.py
+   ```
