@@ -1,8 +1,13 @@
+import json
+import os
+import urllib.request
 import torch
 from transformers import AutoModelForCausalLM, AutoTokenizer
 
 MODEL_NAME = "Qwen/Qwen2.5-0.5B-Instruct"
 SYSTEM_PROMPT = "You are DocuMind Ops, a helpful and concise AI assistant."
+CLOUD_API_URL = os.getenv("CLOUD_API_URL", "https://api.groq.com/openai/v1/chat/completions")
+CLOUD_MODEL = os.getenv("CLOUD_MODEL", "llama-3.1-8b-instant")
 
 
 class LLMService:
@@ -25,6 +30,44 @@ class LLMService:
         ).to(self.device)
         self.model.eval()
 
+    def _generate_cloud(
+        self,
+        api_key: str,
+        history: list[dict[str, str]],
+        temperature: float,
+        top_p: float,
+        max_new_tokens: int,
+    ) -> dict:
+        """Call an OpenAI-compatible Cloud API (e.g. Groq) for sub-second inference."""
+        payload = json.dumps({
+            "model": CLOUD_MODEL,
+            "messages": [{"role": "system", "content": SYSTEM_PROMPT}, *history],
+            "temperature": temperature,
+            "top_p": top_p,
+            "max_tokens": max_new_tokens,
+        }).encode("utf-8")
+
+        req = urllib.request.Request(
+            CLOUD_API_URL,
+            data=payload,
+            headers={
+                "Content-Type": "application/json",
+                "Authorization": f"Bearer {api_key}",
+                "User-Agent": "DocuMind-Ops/1.0",
+            },
+            method="POST",
+        )
+        with urllib.request.urlopen(req, timeout=30) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+
+        usage = data.get("usage", {})
+        reply_text = data["choices"][0]["message"]["content"].strip()
+        return {
+            "reply": reply_text or "(Empty response)",
+            "input_tokens": usage.get("prompt_tokens", 0),
+            "output_tokens": usage.get("completion_tokens", 0),
+        }
+
     def generate_reply(
         self,
         history: list[dict[str, str]],
@@ -33,7 +76,11 @@ class LLMService:
         top_k: int = 50,
         max_new_tokens: int = 400,
     ) -> dict:
-        """Generate an assistant reply and return text + token usage stats."""
+        """Generate an assistant reply via Cloud API (if key set) or local Transformer."""
+        api_key = os.getenv("GROQ_API_KEY") or os.getenv("OPENAI_API_KEY")
+        if api_key:
+            return self._generate_cloud(api_key, history, temperature, top_p, max_new_tokens)
+
         self.load()
 
         messages = [{"role": "system", "content": SYSTEM_PROMPT}, *history]
