@@ -2,14 +2,17 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>DocuMind Ops — AI Studio</title>
     <link rel="stylesheet" href="/static/style.css">
     <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
 </head>
 <body>
+    <div id="toast" class="toast hidden"></div>
+
     <div class="studio-shell">
         <div id="railBackdrop" class="rail-backdrop" onclick="toggleSidebar(false)"></div>
+
         <!-- Left Session Rail -->
         <aside class="rail" id="sidebarRail">
             <div class="brand">
@@ -32,11 +35,11 @@
                     <div class="session-row {% if active_chat and active_chat.id == chat.id %}active{% endif %}">
                         <a href="/?chat_id={{ chat.id }}" class="session-link">{{ chat.title }}</a>
                         <form action="/chats/{{ chat.id }}/delete" method="post" class="delete-form">
-                            <button type="submit" class="btn-del" title="Delete session">&times;</button>
+                            <button type="submit" class="btn-del" title="Delete chat">&times;</button>
                         </form>
                     </div>
                 {% else %}
-                    <p class="empty-hint">No sessions yet.</p>
+                    <p class="empty-hint">No chats yet.</p>
                 {% endfor %}
             </nav>
         </aside>
@@ -47,13 +50,13 @@
                 <header class="topbar">
                     <div class="topbar-title">
                         <button type="button" class="btn-menu" onclick="toggleSidebar(true)" title="Open chats">☰</button>
-                        <span class="status-pill">Ready</span>
+                        <span class="status-pill">Online</span>
                         <h2>{{ active_chat.title }}</h2>
                     </div>
                     <div class="topbar-actions">
-                        <button type="button" class="btn-ghost" onclick="toggleParams()">⚙ Parameters</button>
+                        <button type="button" class="btn-ghost" onclick="toggleParams()" title="Sampling Parameters">⚙ <span class="hide-mobile">Parameters</span></button>
                         <form action="/chats/{{ active_chat.id }}/delete" method="post" style="display:inline;">
-                            <button type="submit" class="btn-ghost btn-danger-ghost" title="Delete this chat">🗑 Delete Chat</button>
+                            <button type="submit" class="btn-ghost btn-danger-ghost" title="Delete this chat">🗑 <span class="hide-mobile">Delete</span></button>
                         </form>
                     </div>
                 </header>
@@ -85,49 +88,75 @@
                             </div>
                         </article>
                     {% else %}
-                        <div class="welcome-stage">
+                        <div class="welcome-stage" id="welcomeStage">
+                            <div class="welcome-orb"></div>
                             <h3>Where should we start?</h3>
+                            <p class="welcome-sub">Chat, upload documents for RAG, or run AI Agent tools.</p>
                             <div class="prompt-chips">
-                                <button type="button" class="chip" onclick="usePrompt('Explain attention mechanism in Transformers simply')">Explain Transformers simply</button>
-                                <button type="button" class="chip" onclick="usePrompt('Calculate 125 * 48', 'agent')">Calculate 125 * 48</button>
-                                <button type="button" class="chip" onclick="usePrompt('How many conversations are in the database?', 'agent')">Check DB stats</button>
-                                <button type="button" class="chip" onclick="usePrompt('Summarize the uploaded document', 'rag')">Summarize my doc</button>
+                                <button type="button" class="chip" onclick="usePrompt('Explain attention mechanism in Transformers simply')">
+                                    <span class="chip-title">Explain Transformers</span>
+                                    <span class="chip-desc">Simple breakdown with examples</span>
+                                </button>
+                                <button type="button" class="chip" onclick="usePrompt('Calculate 125 * 48', 'agent')">
+                                    <span class="chip-title">Agent: Calculate 125 * 48</span>
+                                    <span class="chip-desc">Run math tool automatically</span>
+                                </button>
+                                <button type="button" class="chip" onclick="usePrompt('How many conversations are in the database?', 'agent')">
+                                    <span class="chip-title">Agent: Check DB stats</span>
+                                    <span class="chip-desc">Query live SQLite metrics</span>
+                                </button>
+                                <button type="button" class="chip" onclick="usePrompt('Summarize the uploaded document', 'rag')">
+                                    <span class="chip-title">RAG: Summarize my doc</span>
+                                    <span class="chip-desc">Search attached PDF / TXT</span>
+                                </button>
                             </div>
                         </div>
                     {% endfor %}
+
                     <div id="thinkingIndicator" class="thinking hidden">
-                        <span class="dot"></span><span class="dot"></span><span class="dot"></span> Generating response...
+                        <span class="dot"></span><span class="dot"></span><span class="dot"></span> DocuMind is thinking...
                     </div>
                 </section>
 
                 <footer class="composer-wrap">
-                    <form id="sendForm" class="composer-shell" action="/chats/{{ active_chat.id }}/send" method="post" enctype="multipart/form-data" onsubmit="showThinking()">
+                    <form id="sendForm" class="composer-shell" action="/chats/{{ active_chat.id }}/send" method="post" enctype="multipart/form-data" onsubmit="handleSend()">
                         <div class="mode-switch">
-                            <label class="mode-tab"><input type="radio" name="mode" value="chat" {% if doc_chunks == 0 %}checked{% endif %}><span>Chat</span></label>
-                            <label class="mode-tab"><input type="radio" name="mode" value="rag" {% if doc_chunks > 0 %}checked{% endif %}><span>RAG{% if doc_chunks > 0 %} ({{ doc_chunks }}){% endif %}</span></label>
-                            <label class="mode-tab"><input type="radio" name="mode" value="agent"><span>Agent</span></label>
-                            <span id="attachedFileName" class="attached-badge hidden"></span>
+                            <label class="mode-tab"><input type="radio" name="mode" value="chat" {% if doc_chunks == 0 %}checked{% endif %} onchange="updatePlaceholder('chat')"><span>Chat</span></label>
+                            <label class="mode-tab"><input type="radio" name="mode" value="rag" {% if doc_chunks > 0 %}checked{% endif %} onchange="updatePlaceholder('rag')"><span>RAG{% if doc_chunks > 0 %} ({{ doc_chunks }}){% endif %}</span></label>
+                            <label class="mode-tab"><input type="radio" name="mode" value="agent" onchange="updatePlaceholder('agent')"><span>Agent</span></label>
+                            <span id="attachedFileBadge" class="attached-badge hidden">
+                                <span id="attachedFileName"></span>
+                                <button type="button" class="btn-clear-file" onclick="clearAttachedFile()" title="Remove file">&times;</button>
+                            </span>
                         </div>
                         <div class="composer-pill">
                             <label class="btn-attach" title="Attach PDF / TXT / MD">
                                 +
-                                <input type="file" name="file" accept=".pdf,.txt,.md" onchange="onAttachFile(this)">
+                                <input id="fileInput" type="file" name="file" accept=".pdf,.txt,.md" onchange="onAttachFile(this)">
                             </label>
-                            <textarea id="promptInput" name="content" rows="1" placeholder="Ask DocuMind..." required></textarea>
+                            <textarea id="promptInput" name="content" rows="1" placeholder="Ask DocuMind anything..." required></textarea>
                             <button type="submit" class="btn-send" id="sendBtn" title="Send">↑</button>
                         </div>
                     </form>
                 </footer>
             {% else %}
+                <header class="topbar">
+                    <div class="topbar-title">
+                        <button type="button" class="btn-menu" onclick="toggleSidebar(true)" title="Open chats">☰</button>
+                        <h2>DocuMind Ops</h2>
+                    </div>
+                </header>
                 <div class="welcome-stage">
+                    <div class="welcome-orb"></div>
                     <h3>Welcome to DocuMind Ops</h3>
-                    <p>Click <strong>+ New Session</strong> on the left to start.</p>
+                    <p class="welcome-sub">Click <strong>+ New Chat</strong> to start a conversation.</p>
                 </div>
             {% endif %}
         </main>
     </div>
 
     <script>
+        // Render Markdown + add Copy buttons to code blocks
         document.querySelectorAll('.markdown-body').forEach(el => {
             const raw = el.getAttribute('data-raw') || el.textContent;
             if (window.marked) {
@@ -140,8 +169,7 @@
                 btn.textContent = 'Copy code';
                 btn.onclick = () => {
                     navigator.clipboard.writeText(pre.innerText);
-                    btn.textContent = 'Copied!';
-                    setTimeout(() => btn.textContent = 'Copy code', 1500);
+                    showToast('Code copied to clipboard');
                 };
                 pre.appendChild(btn);
             });
@@ -160,13 +188,22 @@
                 if (e.key === 'Enter' && !e.shiftKey) {
                     e.preventDefault();
                     if (input.value.trim()) {
-                        showThinking();
+                        handleSend();
                         document.getElementById('sendForm').submit();
                     }
                 }
             });
         }
 
+        // Escape closes mobile drawer & params
+        document.addEventListener('keydown', e => {
+            if (e.key === 'Escape') {
+                toggleSidebar(false);
+                document.getElementById('paramsDrawer')?.classList.add('hidden');
+            }
+        });
+
+        // Filter sidebar sessions
         const search = document.getElementById('chatSearch');
         if (search) {
             search.addEventListener('input', () => {
@@ -178,6 +215,15 @@
             });
         }
 
+        function showToast(msg) {
+            const toast = document.getElementById('toast');
+            if (!toast) return;
+            toast.textContent = msg;
+            toast.classList.remove('hidden');
+            clearTimeout(window._toastTimer);
+            window._toastTimer = setTimeout(() => toast.classList.add('hidden'), 2000);
+        }
+
         function toggleParams() {
             document.getElementById('paramsDrawer')?.classList.toggle('hidden');
         }
@@ -187,18 +233,42 @@
             document.getElementById('railBackdrop')?.classList.toggle('open', open);
         }
 
-        function showThinking() {
-            document.getElementById('thinkingIndicator')?.classList.remove('hidden');
+        function updatePlaceholder(mode) {
+            if (!input) return;
+            if (mode === 'rag') input.placeholder = 'Ask about your uploaded documents...';
+            else if (mode === 'agent') input.placeholder = 'Ask Agent to calculate, check DB, or create tickets...';
+            else input.placeholder = 'Ask DocuMind anything...';
+        }
+
+        function handleSend() {
+            const welcome = document.getElementById('welcomeStage');
+            if (welcome) welcome.classList.add('hidden');
+
+            // Optimistic user bubble
+            if (feed && input && input.value.trim()) {
+                const bubble = document.createElement('article');
+                bubble.className = 'card-msg user';
+                bubble.innerHTML = `
+                    <div class="card-avatar">YOU</div>
+                    <div class="card-body">
+                        <div class="card-meta"><span>You</span></div>
+                        <div class="markdown-body"></div>
+                    </div>`;
+                bubble.querySelector('.markdown-body').textContent = input.value.trim();
+                const thinking = document.getElementById('thinkingIndicator');
+                feed.insertBefore(bubble, thinking);
+                thinking?.classList.remove('hidden');
+                feed.scrollTop = feed.scrollHeight;
+            }
+
             const btn = document.getElementById('sendBtn');
             if (btn) { btn.disabled = true; btn.textContent = '...'; }
-            if (feed) feed.scrollTop = feed.scrollHeight;
         }
 
         function copyText(btn) {
             const body = btn.closest('.card-body').querySelector('.markdown-body');
             navigator.clipboard.writeText(body.getAttribute('data-raw') || body.innerText);
-            btn.textContent = 'Copied!';
-            setTimeout(() => btn.textContent = 'Copy', 1500);
+            showToast('Message copied');
         }
 
         function usePrompt(text, mode = 'chat') {
@@ -206,21 +276,30 @@
             if (radio) radio.checked = true;
             if (input) {
                 input.value = text;
-                showThinking();
+                handleSend();
                 document.getElementById('sendForm').submit();
             }
         }
 
         function onAttachFile(fileInput) {
-            const badge = document.getElementById('attachedFileName');
+            const badge = document.getElementById('attachedFileBadge');
+            const nameEl = document.getElementById('attachedFileName');
             if (fileInput.files && fileInput.files[0]) {
-                badge.textContent = '📎 ' + fileInput.files[0].name;
+                nameEl.textContent = '📎 ' + fileInput.files[0].name;
                 badge.classList.remove('hidden');
                 const ragRadio = document.querySelector('input[name="mode"][value="rag"]');
                 if (ragRadio) ragRadio.checked = true;
+                updatePlaceholder('rag');
+                showToast('Attached ' + fileInput.files[0].name);
             } else {
                 badge.classList.add('hidden');
             }
+        }
+
+        function clearAttachedFile() {
+            const fileInput = document.getElementById('fileInput');
+            if (fileInput) fileInput.value = '';
+            document.getElementById('attachedFileBadge')?.classList.add('hidden');
         }
     </script>
 </body>
