@@ -651,6 +651,62 @@ body {
     box-shadow: 0 6px 24px rgba(0, 0, 0, 0.4);
 }
 
+.modal-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.65);
+    backdrop-filter: blur(4px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 90;
+    padding: 16px;
+}
+
+.modal-card {
+    width: 100%;
+    max-width: 380px;
+    background: var(--bg-rail);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 22px;
+    animation: riseIn 0.2s ease-out;
+}
+
+.modal-card h3 {
+    font-size: 1.1rem;
+    margin-bottom: 6px;
+}
+
+.modal-card p {
+    font-size: 0.84rem;
+    color: var(--text-muted);
+    margin-bottom: 16px;
+    line-height: 1.45;
+}
+
+.modal-form {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.modal-form input {
+    padding: 10px 12px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: var(--bg-base);
+    color: var(--text-main);
+    font-size: 0.95rem;
+}
+
+.modal-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+    margin-top: 6px;
+}
+
 .btn-clear-file {
     background: none;
     border: none;

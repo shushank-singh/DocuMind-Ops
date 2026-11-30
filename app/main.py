@@ -1,3 +1,4 @@
+import hashlib
 import time
 import uuid
 from contextlib import asynccontextmanager
@@ -34,6 +35,7 @@ def generate_placeholder_reply(user_message: str) -> str:
 
 
 SESSION_COOKIE = "documind_uid"
+NICK_COOKIE = "documind_nick"
 
 
 def get_session_id(request: Request) -> tuple[str, bool]:
@@ -47,6 +49,7 @@ def get_session_id(request: Request) -> tuple[str, bool]:
 @app.api_route("/", methods=["GET", "HEAD"], response_class=HTMLResponse)
 def home(request: Request, chat_id: int | None = None, db: Session = Depends(get_db)):
     sid, is_new = get_session_id(request)
+    nickname = request.cookies.get(NICK_COOKIE, "")
     conversations = (
         db.query(Conversation)
         .filter(Conversation.session_id == sid)
@@ -87,10 +90,39 @@ def home(request: Request, chat_id: int | None = None, db: Session = Depends(get
             "active_chat": active_chat,
             "messages": messages,
             "doc_chunks": rag_service.chunk_count(active_chat.id) if active_chat else 0,
+            "nickname": nickname,
         },
     )
     if is_new:
-        resp.set_cookie(SESSION_COOKIE, sid, httponly=True, max_age=60 * 60 * 24 * 30, samesite="lax")
+        resp.set_cookie(SESSION_COOKIE, sid, httponly=True, max_age=60 * 60 * 24 * 365, samesite="lax")
+    return resp
+
+
+@app.post("/profile/connect")
+def connect_profile(
+    request: Request,
+    nickname: str = Form(...),
+    pin: str = Form(...),
+    db: Session = Depends(get_db),
+):
+    clean_nick = nickname.strip().lower()
+    clean_pin = pin.strip()
+    if not clean_nick or len(clean_pin) != 4 or not clean_pin.isdigit():
+        return RedirectResponse(url="/", status_code=303)
+
+    profile_hash = hashlib.sha256(f"{clean_nick}:{clean_pin}".encode("utf-8")).hexdigest()[:24]
+    profile_sid = f"profile_{profile_hash}"
+
+    old_sid = request.cookies.get(SESSION_COOKIE)
+    if old_sid and not old_sid.startswith("profile_") and old_sid != profile_sid:
+        db.query(Conversation).filter(Conversation.session_id == old_sid).update(
+            {"session_id": profile_sid}
+        )
+        db.commit()
+
+    resp = RedirectResponse(url="/", status_code=303)
+    resp.set_cookie(SESSION_COOKIE, profile_sid, httponly=True, max_age=60 * 60 * 24 * 365, samesite="lax")
+    resp.set_cookie(NICK_COOKIE, nickname.strip()[:30], httponly=True, max_age=60 * 60 * 24 * 365, samesite="lax")
     return resp
 
 
