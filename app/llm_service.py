@@ -1,5 +1,6 @@
 import json
 import os
+import urllib.error
 import urllib.request
 import torch
 from transformers import AutoModelForCausalLM, AutoTokenizer
@@ -7,7 +8,7 @@ from transformers import AutoModelForCausalLM, AutoTokenizer
 MODEL_NAME = "Qwen/Qwen2.5-0.5B-Instruct"
 SYSTEM_PROMPT = "You are DocuMind Ops, a helpful and concise AI assistant."
 CLOUD_API_URL = os.getenv("CLOUD_API_URL", "https://api.groq.com/openai/v1/chat/completions")
-CLOUD_MODEL = os.getenv("CLOUD_MODEL", "llama-3.1-8b-instant")
+CLOUD_MODEL = os.getenv("CLOUD_MODEL", "")
 
 
 class LLMService:
@@ -18,6 +19,25 @@ class LLMService:
         self.device = "cuda" if torch.cuda.is_available() else "cpu"
         self.tokenizer = None
         self.model = None
+        self._cloud_model: str | None = CLOUD_MODEL or None
+
+    def _resolve_cloud_model(self, api_key: str) -> str:
+        """Fetch available models from the API and pick a working chat model."""
+        if self._cloud_model:
+            return self._cloud_model
+        models_url = CLOUD_API_URL.rsplit("/chat/completions", 1)[0] + "/models"
+        req = urllib.request.Request(
+            models_url,
+            headers={"Authorization": f"Bearer {api_key}", "User-Agent": "DocuMind-Ops/1.0"},
+        )
+        with urllib.request.urlopen(req, timeout=15) as resp:
+            models = [m["id"] for m in json.loads(resp.read().decode("utf-8")).get("data", [])]
+        for preferred in ("llama-3.1-8b-instant", "llama-3.3-70b-versatile", "llama3-8b-8192", "gemma2-9b-it"):
+            if preferred in models:
+                self._cloud_model = preferred
+                return preferred
+        self._cloud_model = models[0] if models else "llama-3.1-8b-instant"
+        return self._cloud_model
 
     def load(self) -> None:
         """Lazy-load tokenizer and model on first use."""
@@ -39,8 +59,9 @@ class LLMService:
         max_new_tokens: int,
     ) -> dict:
         """Call an OpenAI-compatible Cloud API (e.g. Groq) for sub-second inference."""
+        model_id = self._resolve_cloud_model(api_key)
         payload = json.dumps({
-            "model": CLOUD_MODEL,
+            "model": model_id,
             "messages": [{"role": "system", "content": SYSTEM_PROMPT}, *history],
             "temperature": temperature,
             "top_p": top_p,
@@ -57,8 +78,12 @@ class LLMService:
             },
             method="POST",
         )
-        with urllib.request.urlopen(req, timeout=30) as resp:
-            data = json.loads(resp.read().decode("utf-8"))
+        try:
+            with urllib.request.urlopen(req, timeout=30) as resp:
+                data = json.loads(resp.read().decode("utf-8"))
+        except urllib.error.HTTPError as exc:
+            err_body = exc.read().decode("utf-8", errors="ignore")
+            raise RuntimeError(f"Cloud API {exc.code}: {err_body}") from exc
 
         usage = data.get("usage", {})
         reply_text = data["choices"][0]["message"]["content"].strip()
