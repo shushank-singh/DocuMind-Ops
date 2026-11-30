@@ -5,6 +5,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from sqlalchemy.orm import Session
 
+from app.agent_service import run_agent
 from app.database import Conversation, Message, get_db, init_db
 from app.llm_service import llm_service
 from app.rag_service import rag_service
@@ -85,6 +86,7 @@ def send_message(
     top_p: float = Form(0.9),
     max_new_tokens: int = Form(150),
     use_rag: bool = Form(False),
+    use_agent: bool = Form(False),
     db: Session = Depends(get_db),
 ):
     chat = db.query(Conversation).filter(Conversation.id == chat_id).first()
@@ -104,22 +106,25 @@ def send_message(
         .order_by(Message.created_at.asc())
         .all()
     )
-    history = [{"role": m.role, "content": m.content} for m in past_messages]
+    if use_agent:
+        result = run_agent(clean_text, db=db, temperature=temperature, max_new_tokens=max_new_tokens)
+    else:
+        history = [{"role": m.role, "content": m.content} for m in past_messages]
 
-    prompt_content = clean_text
-    if use_rag and rag_service.chunks:
-        hits = rag_service.search(clean_text, top_k=3)
-        context_block = "\n".join(f"[{h['source']} | score={h['score']}] {h['text']}" for h in hits)
-        prompt_content = f"Use this context to answer:\n{context_block}\n\nQuestion: {clean_text}"
+        prompt_content = clean_text
+        if use_rag and rag_service.chunks:
+            hits = rag_service.search(clean_text, top_k=3)
+            context_block = "\n".join(f"[{h['source']} | score={h['score']}] {h['text']}" for h in hits)
+            prompt_content = f"Use this context to answer:\n{context_block}\n\nQuestion: {clean_text}"
 
-    history.append({"role": "user", "content": prompt_content})
+        history.append({"role": "user", "content": prompt_content})
 
-    result = llm_service.generate_reply(
-        history=history,
-        temperature=temperature,
-        top_p=top_p,
-        max_new_tokens=max_new_tokens,
-    )
+        result = llm_service.generate_reply(
+            history=history,
+            temperature=temperature,
+            top_p=top_p,
+            max_new_tokens=max_new_tokens,
+        )
 
     user_msg = Message(conversation_id=chat_id, role="user", content=clean_text)
     assistant_msg = Message(

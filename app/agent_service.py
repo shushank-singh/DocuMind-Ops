@@ -1,0 +1,80 @@
+import json
+import re
+from sqlalchemy.orm import Session
+
+from app.database import Conversation, Message
+from app.llm_service import llm_service
+from app.rag_service import rag_service
+
+AGENT_SYSTEM_PROMPT = """You are an AI Agent with access to these tools:
+1. search_docs(query) - Search uploaded documents.
+2. query_chat_stats(unused) - Get total conversations and messages in SQLite.
+3. calculate(expression) - Evaluate a math expression like 25 * 4.
+
+If you need a tool, reply ONLY with valid JSON: {"tool": "<name>", "arg": "<input>"}
+Otherwise, reply directly to the user."""
+
+
+def run_tool(tool_name: str, arg: str, db: Session) -> str:
+    """Execute a registered agent tool and return its string observation."""
+    if tool_name == "search_docs":
+        hits = rag_service.search(arg, top_k=3)
+        if not hits:
+            return "No matching documents found."
+        return "\n".join(f"[{h['source']}] {h['text']}" for h in hits)
+
+    if tool_name == "query_chat_stats":
+        chats = db.query(Conversation).count()
+        msgs = db.query(Message).count()
+        return f"Database has {chats} conversations and {msgs} messages."
+
+    if tool_name == "calculate":
+        if not re.fullmatch(r"[0-9+\-*/().\s]+", arg):
+            return "Invalid math expression."
+        try:
+            return str(eval(arg, {"__builtins__": {}}))
+        except Exception as exc:
+            return f"Calculation error: {exc}"
+
+    return f"Unknown tool: {tool_name}"
+
+
+def run_agent(user_query: str, db: Session, temperature: float = 0.2, max_new_tokens: int = 150) -> dict:
+    """Run a 2-step Think -> Tool -> Observe -> Answer workflow."""
+    plan = llm_service.generate_reply(
+        history=[{"role": "user", "content": f"{AGENT_SYSTEM_PROMPT}\n\nUser: {user_query}"}],
+        temperature=temperature,
+        max_new_tokens=max_new_tokens,
+    )
+
+    raw_reply = plan["reply"]
+    tool_used = None
+
+    match = re.search(r"\{.*?\}", raw_reply, re.DOTALL)
+    if match:
+        try:
+            action = json.loads(match.group(0))
+            tool_name = action.get("tool")
+            arg = str(action.get("arg", ""))
+            if tool_name:
+                tool_used = f"{tool_name}({arg})"
+                observation = run_tool(tool_name, arg, db)
+                final = llm_service.generate_reply(
+                    history=[
+                        {
+                            "role": "user",
+                            "content": f"Question: {user_query}\nTool Observation: {observation}\nGive a concise final answer.",
+                        }
+                    ],
+                    temperature=temperature,
+                    max_new_tokens=max_new_tokens,
+                )
+                return {
+                    "reply": f"[Agent Tool: {tool_used}]\n{final['reply']}",
+                    "input_tokens": plan["input_tokens"] + final["input_tokens"],
+                    "output_tokens": plan["output_tokens"] + final["output_tokens"],
+                }
+        except json.JSONDecodeError:
+            pass
+
+    return plan
