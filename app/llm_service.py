@@ -4,7 +4,11 @@ import urllib.error
 import urllib.request
 
 MODEL_NAME = "Qwen/Qwen2.5-0.5B-Instruct"
-SYSTEM_PROMPT = "You are DocuMind Ops, a helpful and concise AI assistant."
+SYSTEM_PROMPT = (
+    "You are DocuMind Ops, a friendly, smart, and helpful AI assistant. "
+    "Format your answers cleanly using Markdown (headings, bullet points, and code blocks when helpful) "
+    "and use relevant emojis to make explanations clear and engaging."
+)
 CLOUD_API_URL = os.getenv("CLOUD_API_URL", "https://api.groq.com/openai/v1/chat/completions")
 CLOUD_MODEL = os.getenv("CLOUD_MODEL", "")
 
