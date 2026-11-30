@@ -1,5 +1,6 @@
 import json
 import re
+import urllib.request
 from sqlalchemy.orm import Session
 
 from app.database import Conversation, Message
@@ -10,6 +11,7 @@ AGENT_SYSTEM_PROMPT = """You are an AI Agent with access to these tools:
 1. search_docs(query) - Search uploaded documents.
 2. query_chat_stats(unused) - Get total conversations and messages in SQLite.
 3. calculate(expression) - Evaluate a math expression like 25 * 4.
+4. create_ticket(summary) - Create a support ticket in the Java microservice.
 
 If you need a tool, reply ONLY with valid JSON: {"tool": "<name>", "arg": "<input>"}
 Otherwise, reply directly to the user."""
@@ -35,6 +37,18 @@ def run_tool(tool_name: str, arg: str, db: Session) -> str:
             return str(eval(arg, {"__builtins__": {}}))
         except Exception as exc:
             return f"Calculation error: {exc}"
+
+    if tool_name == "create_ticket":
+        try:
+            req = urllib.request.Request(
+                "http://localhost:8081/tickets",
+                data=arg.encode("utf-8"),
+                method="POST",
+            )
+            with urllib.request.urlopen(req, timeout=3) as resp:
+                return resp.read().decode("utf-8")
+        except Exception as exc:
+            return f"Java TicketServer unavailable: {exc}"
 
     return f"Unknown tool: {tool_name}"
 
