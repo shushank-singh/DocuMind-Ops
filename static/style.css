@@ -21,13 +21,20 @@ body {
     font-family: "Inter", system-ui, -apple-system, sans-serif;
     background-color: var(--bg-base);
     color: var(--text-main);
-    height: 100vh;
+    height: 100dvh;
     overflow: hidden;
 }
 
 .studio-shell {
     display: flex;
-    height: 100vh;
+    height: 100dvh;
+    position: relative;
+}
+
+.rail-backdrop,
+.btn-menu,
+.btn-close-rail {
+    display: none;
 }
 
 /* Left Rail */
@@ -650,4 +657,125 @@ body {
     font-size: 0.85rem;
     text-align: center;
     margin-top: 20px;
+}
+
+/* Smooth animations & scrollbars */
+@keyframes fadeSlideIn {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+.card-msg {
+    animation: fadeSlideIn 0.22s ease-out;
+}
+
+.composer-pill:focus-within {
+    border-color: rgba(16, 185, 129, 0.55);
+    box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.12);
+}
+
+.thinking .dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--emerald);
+    display: inline-block;
+    animation: bounceDot 1.2s infinite ease-in-out;
+}
+
+.thinking .dot:nth-child(2) { animation-delay: 0.2s; }
+.thinking .dot:nth-child(3) { animation-delay: 0.4s; }
+
+@keyframes bounceDot {
+    0%, 80%, 100% { transform: scale(0.6); opacity: 0.4; }
+    40% { transform: scale(1); opacity: 1; }
+}
+
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: #232c3f; border-radius: 99px; }
+
+/* Mobile & Tablet Responsive */
+@media (max-width: 768px) {
+    .btn-menu {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        background: var(--bg-card);
+        border: 1px solid var(--border);
+        color: var(--text-main);
+        border-radius: 8px;
+        width: 34px;
+        height: 34px;
+        font-size: 1.1rem;
+        cursor: pointer;
+    }
+
+    .btn-close-rail {
+        display: inline-flex;
+        background: none;
+        border: none;
+        color: var(--text-muted);
+        font-size: 1.5rem;
+        cursor: pointer;
+    }
+
+    .rail {
+        position: fixed;
+        top: 0;
+        left: 0;
+        bottom: 0;
+        z-index: 50;
+        transform: translateX(-100%);
+        transition: transform 0.25s ease;
+        width: 280px;
+    }
+
+    .rail.open {
+        transform: translateX(0);
+    }
+
+    .rail-backdrop.open {
+        display: block;
+        position: fixed;
+        inset: 0;
+        background: rgba(0, 0, 0, 0.6);
+        z-index: 40;
+    }
+
+    .topbar {
+        padding: 12px 14px;
+    }
+
+    .topbar-title h2 {
+        max-width: 140px;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        font-size: 0.92rem;
+    }
+
+    .params-drawer {
+        flex-wrap: wrap;
+        gap: 10px;
+        padding: 10px 14px;
+    }
+
+    .feed {
+        padding: 16px 12px;
+    }
+
+    .card-msg {
+        max-width: 92%;
+        padding: 12px 14px;
+        gap: 10px;
+    }
+
+    .prompt-chips {
+        grid-template-columns: 1fr;
+    }
+
+    .composer-wrap {
+        padding: 8px 12px 14px;
+    }
 }

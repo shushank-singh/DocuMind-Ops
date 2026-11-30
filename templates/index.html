@@ -9,14 +9,16 @@
 </head>
 <body>
     <div class="studio-shell">
-        <!-- Left Knowledge & Session Rail -->
-        <aside class="rail">
+        <div id="railBackdrop" class="rail-backdrop" onclick="toggleSidebar(false)"></div>
+        <!-- Left Session Rail -->
+        <aside class="rail" id="sidebarRail">
             <div class="brand">
                 <div class="brand-dot"></div>
-                <div>
+                <div style="flex:1;">
                     <h1>DocuMind <span>Ops</span></h1>
-                    <p class="brand-sub">Qwen 2.5 · FAISS · Agent</p>
+                    <p class="brand-sub">AI Studio · RAG · Agent</p>
                 </div>
+                <button type="button" class="btn-close-rail" onclick="toggleSidebar(false)" title="Close menu">&times;</button>
             </div>
 
             <form action="/chats/new" method="post">
@@ -44,6 +46,7 @@
             {% if active_chat %}
                 <header class="topbar">
                     <div class="topbar-title">
+                        <button type="button" class="btn-menu" onclick="toggleSidebar(true)" title="Open chats">☰</button>
                         <span class="status-pill">Ready</span>
                         <h2>{{ active_chat.title }}</h2>
                     </div>
@@ -177,6 +180,11 @@
 
         function toggleParams() {
             document.getElementById('paramsDrawer')?.classList.toggle('hidden');
+        }
+
+        function toggleSidebar(open) {
+            document.getElementById('sidebarRail')?.classList.toggle('open', open);
+            document.getElementById('railBackdrop')?.classList.toggle('open', open);
         }
 
         function showThinking() {
