@@ -90,24 +90,24 @@
                     {% else %}
                         <div class="welcome-stage" id="welcomeStage">
                             <div class="welcome-orb"></div>
-                            <h3>Where should we start?</h3>
-                            <p class="welcome-sub">Chat, upload documents for RAG, or run AI Agent tools.</p>
+                            <h3>How can I help you today?</h3>
+                            <p class="welcome-sub">Ask about coding, deep learning, general knowledge, health, or finance.</p>
                             <div class="prompt-chips">
-                                <button type="button" class="chip" onclick="usePrompt('Explain attention mechanism in Transformers simply')">
-                                    <span class="chip-title">Explain Transformers</span>
-                                    <span class="chip-desc">Simple breakdown with examples</span>
+                                <button type="button" class="chip" onclick="usePrompt('Explain Deep Learning and Neural Networks in simple words with an example')">
+                                    <span class="chip-title">🧠 Deep Learning</span>
+                                    <span class="chip-desc">Understand neural networks simply</span>
                                 </button>
-                                <button type="button" class="chip" onclick="usePrompt('Calculate 125 * 48', 'agent')">
-                                    <span class="chip-title">Agent: Calculate 125 * 48</span>
-                                    <span class="chip-desc">Run math tool automatically</span>
+                                <button type="button" class="chip" onclick="usePrompt('Explain Python decorators with a short real-world example')">
+                                    <span class="chip-title">🐍 Python Programming</span>
+                                    <span class="chip-desc">Learn clean code & concepts</span>
                                 </button>
-                                <button type="button" class="chip" onclick="usePrompt('How many conversations are in the database?', 'agent')">
-                                    <span class="chip-title">Agent: Check DB stats</span>
-                                    <span class="chip-desc">Query live SQLite metrics</span>
+                                <button type="button" class="chip" onclick="usePrompt('Act as a helpful health guide and share 5 daily habits for better immunity and energy')">
+                                    <span class="chip-title">🩺 Health & Wellness</span>
+                                    <span class="chip-desc">Daily tips & medical awareness</span>
                                 </button>
-                                <button type="button" class="chip" onclick="usePrompt('Summarize the uploaded document', 'rag')">
-                                    <span class="chip-title">RAG: Summarize my doc</span>
-                                    <span class="chip-desc">Search attached PDF / TXT</span>
+                                <button type="button" class="chip" onclick="usePrompt('Act as a CA and explain income tax saving basics and smart budgeting for beginners')">
+                                    <span class="chip-title">💼 CA & Finance</span>
+                                    <span class="chip-desc">Tax saving & smart budgeting</span>
                                 </button>
                             </div>
                         </div>
