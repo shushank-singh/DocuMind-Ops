@@ -32,7 +32,7 @@ def generate_placeholder_reply(user_message: str) -> str:
     )
 
 
-@app.get("/", response_class=HTMLResponse)
+@app.api_route("/", methods=["GET", "HEAD"], response_class=HTMLResponse)
 def home(request: Request, chat_id: int | None = None, db: Session = Depends(get_db)):
     conversations = db.query(Conversation).order_by(Conversation.created_at.desc()).all()
 
