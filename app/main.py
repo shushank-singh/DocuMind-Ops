@@ -6,6 +6,7 @@ from fastapi.templating import Jinja2Templates
 from sqlalchemy.orm import Session
 
 from app.database import Conversation, Message, get_db, init_db
+from app.llm_service import llm_service
 
 
 @asynccontextmanager
@@ -67,7 +68,14 @@ def create_chat(db: Session = Depends(get_db)):
 
 
 @app.post("/chats/{chat_id}/send")
-def send_message(chat_id: int, content: str = Form(...), db: Session = Depends(get_db)):
+def send_message(
+    chat_id: int,
+    content: str = Form(...),
+    temperature: float = Form(0.7),
+    top_p: float = Form(0.9),
+    max_new_tokens: int = Form(150),
+    db: Session = Depends(get_db),
+):
     chat = db.query(Conversation).filter(Conversation.id == chat_id).first()
     if not chat:
         return RedirectResponse(url="/", status_code=303)
@@ -79,11 +87,27 @@ def send_message(chat_id: int, content: str = Form(...), db: Session = Depends(g
     if chat.title == "New Chat":
         chat.title = clean_text[:40]
 
+    past_messages = (
+        db.query(Message)
+        .filter(Message.conversation_id == chat_id)
+        .order_by(Message.created_at.asc())
+        .all()
+    )
+    history = [{"role": m.role, "content": m.content} for m in past_messages]
+    history.append({"role": "user", "content": clean_text})
+
+    result = llm_service.generate_reply(
+        history=history,
+        temperature=temperature,
+        top_p=top_p,
+        max_new_tokens=max_new_tokens,
+    )
+
     user_msg = Message(conversation_id=chat_id, role="user", content=clean_text)
     assistant_msg = Message(
         conversation_id=chat_id,
         role="assistant",
-        content=generate_placeholder_reply(clean_text),
+        content=f"{result['reply']}\n\n[Tokens: {result['input_tokens']} in / {result['output_tokens']} out]",
     )
 
     db.add_all([user_msg, assistant_msg])
