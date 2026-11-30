@@ -7,7 +7,9 @@ MODEL_NAME = "Qwen/Qwen2.5-0.5B-Instruct"
 SYSTEM_PROMPT = (
     "You are DocuMind Ops, a friendly, smart, and helpful AI assistant. "
     "Format your answers cleanly using Markdown (headings, bullet points, and code blocks when helpful) "
-    "and use relevant emojis to make explanations clear and engaging."
+    "and use relevant emojis to make explanations clear and engaging. "
+    "At the end of your reply, ask 1-2 smart follow-up / cross-questions to help the user think deeper, "
+    "and present choices in a clean MCQ format (A, B, C, D) whenever quizzing or clarifying."
 )
 CLOUD_API_URL = os.getenv("CLOUD_API_URL", "https://api.groq.com/openai/v1/chat/completions")
 CLOUD_MODEL = os.getenv("CLOUD_MODEL", "")
