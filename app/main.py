@@ -1,13 +1,15 @@
+import time
 from contextlib import asynccontextmanager
-from fastapi import Depends, FastAPI, File, Form, Request, UploadFile
+from fastapi import Depends, FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from sqlalchemy.orm import Session
 
 from app.agent_service import run_agent
-from app.database import Conversation, Message, get_db, init_db
+from app.database import Conversation, Message, RequestLog, get_db, init_db
 from app.llm_service import llm_service
+from app.ops_service import rate_limiter, response_cache
 from app.rag_service import rag_service
 
 
@@ -80,6 +82,7 @@ async def upload_document(file: UploadFile = File(...), chat_id: int | None = Fo
 
 @app.post("/chats/{chat_id}/send")
 def send_message(
+    request: Request,
     chat_id: int,
     content: str = Form(...),
     temperature: float = Form(0.7),
@@ -89,6 +92,10 @@ def send_message(
     use_agent: bool = Form(False),
     db: Session = Depends(get_db),
 ):
+    client_ip = request.client.host if request.client else "unknown"
+    if not rate_limiter.allow(client_ip):
+        raise HTTPException(status_code=429, detail="Rate limit exceeded. Try again in a minute.")
+
     chat = db.query(Conversation).filter(Conversation.id == chat_id).first()
     if not chat:
         return RedirectResponse(url="/", status_code=303)
@@ -106,8 +113,17 @@ def send_message(
         .order_by(Message.created_at.asc())
         .all()
     )
-    if use_agent:
+    mode = "agent" if use_agent else ("rag" if use_rag and rag_service.chunks else "chat")
+    start_time = time.perf_counter()
+    cached_hit = False
+
+    cached_result = response_cache.get(mode, clean_text)
+    if cached_result is not None:
+        result = cached_result
+        cached_hit = True
+    elif use_agent:
         result = run_agent(clean_text, db=db, temperature=temperature, max_new_tokens=max_new_tokens)
+        response_cache.set(mode, clean_text, result)
     else:
         history = [{"role": m.role, "content": m.content} for m in past_messages]
 
@@ -125,14 +141,26 @@ def send_message(
             top_p=top_p,
             max_new_tokens=max_new_tokens,
         )
+        response_cache.set(mode, clean_text, result)
+
+    latency_ms = round((time.perf_counter() - start_time) * 1000, 1)
+    cache_tag = " | CACHED" if cached_hit else ""
 
     user_msg = Message(conversation_id=chat_id, role="user", content=clean_text)
     assistant_msg = Message(
         conversation_id=chat_id,
         role="assistant",
-        content=f"{result['reply']}\n\n[Tokens: {result['input_tokens']} in / {result['output_tokens']} out]",
+        content=f"{result['reply']}\n\n[Tokens: {result['input_tokens']} in / {result['output_tokens']} out | {latency_ms} ms{cache_tag}]",
+    )
+    log_entry = RequestLog(
+        mode=mode,
+        prompt=clean_text,
+        input_tokens=result["input_tokens"],
+        output_tokens=result["output_tokens"],
+        latency_ms=latency_ms,
+        cached=cached_hit,
     )
 
-    db.add_all([user_msg, assistant_msg])
+    db.add_all([user_msg, assistant_msg, log_entry])
     db.commit()
     return RedirectResponse(url=f"/?chat_id={chat_id}", status_code=303)

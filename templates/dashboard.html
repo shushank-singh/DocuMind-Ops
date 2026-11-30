@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>DocuMind Ops — LLMOps Dashboard</title>
+    <style>
+        body { font-family: system-ui, sans-serif; background: #0f172a; color: #e2e8f0; padding: 32px; }
+        h1 { color: #38bdf8; margin-bottom: 24px; }
+        .cards { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 32px; }
+        .card { background: #1e293b; border: 1px solid #334155; border-radius: 10px; padding: 20px; }
+        .card-label { font-size: 0.85rem; color: #94a3b8; }
+        .card-value { font-size: 1.8rem; font-weight: 700; margin-top: 6px; color: #f8fafc; }
+        table { width: 100%; border-collapse: collapse; background: #1e293b; border-radius: 10px; overflow: hidden; }
+        th, td { padding: 12px 14px; text-align: left; border-bottom: 1px solid #334155; font-size: 0.9rem; }
+        th { background: #0f172a; color: #94a3b8; }
+        .badge { padding: 3px 8px; border-radius: 4px; font-size: 0.75rem; font-weight: 600; }
+        .badge.chat { background: #1d4ed8; }
+        .badge.rag { background: #0f766e; }
+        .badge.agent { background: #7e22ce; }
+    </style>
+</head>
+<body>
+    <h1>DocuMind Ops — LLMOps Monitoring</h1>
+    <div class="cards">
+        <div class="card"><div class="card-label">Total Requests</div><div class="card-value">{{ total_requests }}</div></div>
+        <div class="card"><div class="card-label">Cache Hit Rate</div><div class="card-value">{{ cache_rate }}%</div></div>
+        <div class="card"><div class="card-label">Avg Latency</div><div class="card-value">{{ avg_latency }} ms</div></div>
+        <div class="card"><div class="card-label">Total Tokens</div><div class="card-value">{{ total_tokens }}</div></div>
+    </div>
+
+    <table>
+        <thead>
+            <tr><th>ID</th><th>Mode</th><th>Prompt</th><th>Tokens (In/Out)</th><th>Latency</th><th>Cached</th></tr>
+        </thead>
+        <tbody>
+            {% for log in logs %}
+            <tr>
+                <td>{{ log.id }}</td>
+                <td><span class="badge {{ log.mode }}">{{ log.mode | upper }}</span></td>
+                <td>{{ log.prompt[:60] }}</td>
+                <td>{{ log.input_tokens }} / {{ log.output_tokens }}</td>
+                <td>{{ log.latency_ms }} ms</td>
+                <td>{{ "Yes" if log.cached else "No" }}</td>
+            </tr>
+            {% else %}
+            <tr><td colspan="6" style="text-align:center; color:#94a3b8;">No requests logged yet.</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</body>
+</html>
