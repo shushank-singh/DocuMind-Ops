@@ -2,8 +2,6 @@ import json
 import os
 import urllib.error
 import urllib.request
-import torch
-from transformers import AutoModelForCausalLM, AutoTokenizer
 
 MODEL_NAME = "Qwen/Qwen2.5-0.5B-Instruct"
 SYSTEM_PROMPT = "You are DocuMind Ops, a helpful and concise AI assistant."
@@ -16,7 +14,7 @@ class LLMService:
 
     def __init__(self, model_name: str = MODEL_NAME):
         self.model_name = model_name
-        self.device = "cuda" if torch.cuda.is_available() else "cpu"
+        self.device = "cpu"
         self.tokenizer = None
         self.model = None
         self._cloud_model: str | None = CLOUD_MODEL or None
@@ -43,6 +41,10 @@ class LLMService:
         """Lazy-load tokenizer and model on first use."""
         if self.model is not None:
             return
+        import torch
+        from transformers import AutoModelForCausalLM, AutoTokenizer
+
+        self.device = "cuda" if torch.cuda.is_available() else "cpu"
         self.tokenizer = AutoTokenizer.from_pretrained(self.model_name)
         self.model = AutoModelForCausalLM.from_pretrained(
             self.model_name,
@@ -115,6 +117,8 @@ class LLMService:
 
         inputs = self.tokenizer(prompt_text, return_tensors="pt").to(self.device)
         input_tokens = inputs["input_ids"].shape[1]
+
+        import torch
 
         do_sample = temperature > 0.0
         with torch.no_grad():
