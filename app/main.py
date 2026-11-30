@@ -1,5 +1,5 @@
 from contextlib import asynccontextmanager
-from fastapi import Depends, FastAPI, Form, Request
+from fastapi import Depends, FastAPI, File, Form, Request, UploadFile
 from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 
 from app.database import Conversation, Message, get_db, init_db
 from app.llm_service import llm_service
+from app.rag_service import rag_service
 
 
 @asynccontextmanager
@@ -54,6 +55,7 @@ def home(request: Request, chat_id: int | None = None, db: Session = Depends(get
             "conversations": conversations,
             "active_chat": active_chat,
             "messages": messages,
+            "doc_chunks": len(rag_service.chunks),
         },
     )
 
@@ -67,6 +69,14 @@ def create_chat(db: Session = Depends(get_db)):
     return RedirectResponse(url=f"/?chat_id={chat.id}", status_code=303)
 
 
+@app.post("/documents/upload")
+async def upload_document(file: UploadFile = File(...), chat_id: int | None = Form(None)):
+    raw_bytes = await file.read()
+    rag_service.add_document(file.filename or "document.txt", raw_bytes)
+    target = f"/?chat_id={chat_id}" if chat_id else "/"
+    return RedirectResponse(url=target, status_code=303)
+
+
 @app.post("/chats/{chat_id}/send")
 def send_message(
     chat_id: int,
@@ -74,6 +84,7 @@ def send_message(
     temperature: float = Form(0.7),
     top_p: float = Form(0.9),
     max_new_tokens: int = Form(150),
+    use_rag: bool = Form(False),
     db: Session = Depends(get_db),
 ):
     chat = db.query(Conversation).filter(Conversation.id == chat_id).first()
@@ -94,7 +105,14 @@ def send_message(
         .all()
     )
     history = [{"role": m.role, "content": m.content} for m in past_messages]
-    history.append({"role": "user", "content": clean_text})
+
+    prompt_content = clean_text
+    if use_rag and rag_service.chunks:
+        hits = rag_service.search(clean_text, top_k=3)
+        context_block = "\n".join(f"[{h['source']} | score={h['score']}] {h['text']}" for h in hits)
+        prompt_content = f"Use this context to answer:\n{context_block}\n\nQuestion: {clean_text}"
+
+    history.append({"role": "user", "content": prompt_content})
 
     result = llm_service.generate_reply(
         history=history,
