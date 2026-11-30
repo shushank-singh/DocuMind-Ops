@@ -1,10 +1,14 @@
+import os
 from datetime import datetime, timezone
 from sqlalchemy import Boolean, Column, DateTime, Float, ForeignKey, Integer, String, Text, create_engine, text
 from sqlalchemy.orm import declarative_base, relationship, sessionmaker
 
-DATABASE_URL = "sqlite:///./documind.db"
+DATABASE_URL = os.getenv("DATABASE_URL", "sqlite:///./documind.db")
+if DATABASE_URL.startswith("postgres://"):
+    DATABASE_URL = DATABASE_URL.replace("postgres://", "postgresql://", 1)
 
-engine = create_engine(DATABASE_URL, connect_args={"check_same_thread": False})
+connect_args = {"check_same_thread": False} if DATABASE_URL.startswith("sqlite") else {}
+engine = create_engine(DATABASE_URL, connect_args=connect_args)
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 Base = declarative_base()
 
@@ -47,11 +51,12 @@ class RequestLog(Base):
 
 def init_db() -> None:
     Base.metadata.create_all(bind=engine)
-    with engine.connect() as conn:
-        cols = [row[1] for row in conn.execute(text("PRAGMA table_info(conversations)")).fetchall()]
-        if "session_id" not in cols:
-            conn.execute(text("ALTER TABLE conversations ADD COLUMN session_id VARCHAR(64) NOT NULL DEFAULT 'default'"))
-            conn.commit()
+    if DATABASE_URL.startswith("sqlite"):
+        with engine.connect() as conn:
+            cols = [row[1] for row in conn.execute(text("PRAGMA table_info(conversations)")).fetchall()]
+            if "session_id" not in cols:
+                conn.execute(text("ALTER TABLE conversations ADD COLUMN session_id VARCHAR(64) NOT NULL DEFAULT 'default'"))
+                conn.commit()
 
 
 def get_db():
