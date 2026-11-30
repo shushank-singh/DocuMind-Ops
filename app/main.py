@@ -62,8 +62,14 @@ def home(request: Request, chat_id: int | None = None, db: Session = Depends(get
             .filter(Conversation.id == chat_id, Conversation.session_id == sid)
             .first()
         )
-    elif conversations:
+    if not active_chat and conversations:
         active_chat = conversations[0]
+    if not active_chat:
+        active_chat = Conversation(session_id=sid, title="New Chat")
+        db.add(active_chat)
+        db.commit()
+        db.refresh(active_chat)
+        conversations = [active_chat]
 
     if active_chat:
         messages = (
@@ -178,13 +184,20 @@ async def send_message(
     if not rate_limiter.allow(client_ip):
         raise HTTPException(status_code=429, detail="Rate limit exceeded. Try again in a minute.")
 
-    sid, _ = get_session_id(request)
+    sid, is_new = get_session_id(request)
+    wants_json = "application/json" in request.headers.get("accept", "")
     chat = db.query(Conversation).filter(Conversation.id == chat_id, Conversation.session_id == sid).first()
     if not chat:
-        return RedirectResponse(url="/", status_code=303)
+        chat = Conversation(session_id=sid, title="New Chat")
+        db.add(chat)
+        db.commit()
+        db.refresh(chat)
+        chat_id = chat.id
 
     clean_text = content.strip()
     if not clean_text:
+        if wants_json:
+            return JSONResponse({"error": "Message cannot be empty."}, status_code=400)
         return RedirectResponse(url=f"/?chat_id={chat_id}", status_code=303)
 
     if chat.title == "New Chat":
@@ -210,30 +223,35 @@ async def send_message(
     cached_hit = False
 
     cached_result = response_cache.get(resolved_mode, clean_text) if not (file and file.filename) else None
-    if cached_result is not None:
-        result = cached_result
-        cached_hit = True
-    elif use_agent:
-        result = run_agent(clean_text, db=db, temperature=temperature, max_new_tokens=max_new_tokens)
-        response_cache.set(resolved_mode, clean_text, result)
-    else:
-        history = [{"role": m.role, "content": m.content} for m in past_messages]
+    try:
+        if cached_result is not None:
+            result = cached_result
+            cached_hit = True
+        elif use_agent:
+            result = run_agent(clean_text, db=db, temperature=temperature, max_new_tokens=max_new_tokens)
+            response_cache.set(resolved_mode, clean_text, result)
+        else:
+            history = [{"role": m.role, "content": m.content} for m in past_messages]
 
-        prompt_content = clean_text
-        if use_rag and chat_chunks:
-            hits = rag_service.search(clean_text, chat_id=chat_id, top_k=3)
-            context_block = "\n".join(f"[{h['source']} | score={h['score']}] {h['text']}" for h in hits)
-            prompt_content = f"Use this context to answer:\n{context_block}\n\nQuestion: {clean_text}"
+            prompt_content = clean_text
+            if use_rag and chat_chunks:
+                hits = rag_service.search(clean_text, chat_id=chat_id, top_k=3)
+                context_block = "\n".join(f"[{h['source']} | score={h['score']}] {h['text']}" for h in hits)
+                prompt_content = f"Use this context to answer:\n{context_block}\n\nQuestion: {clean_text}"
 
-        history.append({"role": "user", "content": prompt_content})
+            history.append({"role": "user", "content": prompt_content})
 
-        result = llm_service.generate_reply(
-            history=history,
-            temperature=temperature,
-            top_p=top_p,
-            max_new_tokens=max_new_tokens,
-        )
-        response_cache.set(resolved_mode, clean_text, result)
+            result = llm_service.generate_reply(
+                history=history,
+                temperature=temperature,
+                top_p=top_p,
+                max_new_tokens=max_new_tokens,
+            )
+            response_cache.set(resolved_mode, clean_text, result)
+    except Exception as exc:
+        if wants_json:
+            return JSONResponse({"error": str(exc)}, status_code=500)
+        raise
 
     latency_ms = round((time.perf_counter() - start_time) * 1000, 1)
 
@@ -255,7 +273,10 @@ async def send_message(
     db.add_all([user_msg, assistant_msg, log_entry])
     db.commit()
 
-    if "application/json" in request.headers.get("accept", ""):
-        return JSONResponse({"reply": result["reply"], "title": chat.title})
-
-    return RedirectResponse(url=f"/?chat_id={chat_id}", status_code=303)
+    if wants_json:
+        resp = JSONResponse({"reply": result["reply"], "title": chat.title, "chat_id": chat.id})
+    else:
+        resp = RedirectResponse(url=f"/?chat_id={chat_id}", status_code=303)
+    if is_new:
+        resp.set_cookie(SESSION_COOKIE, sid, httponly=True, max_age=60 * 60 * 24 * 30, samesite="lax")
+    return resp
