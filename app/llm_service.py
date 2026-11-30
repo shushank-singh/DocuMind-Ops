@@ -111,7 +111,7 @@ class LLMService:
         temperature: float = 0.7,
         top_p: float = 0.9,
         top_k: int = 50,
-        max_new_tokens: int = 400,
+        max_new_tokens: int = 1024,
     ) -> dict:
         """Generate an assistant reply via Cloud API (if key set) or local Transformer."""
         api_key = os.getenv("GROQ_API_KEY") or os.getenv("OPENAI_API_KEY")

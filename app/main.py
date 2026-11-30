@@ -117,7 +117,7 @@ def regenerate_last(
     chat_id: int,
     temperature: float = Form(0.7),
     top_p: float = Form(0.9),
-    max_new_tokens: int = Form(400),
+    max_new_tokens: int = Form(1024),
     db: Session = Depends(get_db),
 ):
     sid, _ = get_session_id(request)
@@ -167,7 +167,7 @@ async def send_message(
     content: str = Form(...),
     temperature: float = Form(0.7),
     top_p: float = Form(0.9),
-    max_new_tokens: int = Form(400),
+    max_new_tokens: int = Form(1024),
     mode: str = Form("chat"),
     use_rag: bool = Form(False),
     use_agent: bool = Form(False),
