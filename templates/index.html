@@ -10,24 +10,6 @@
 <body>
     <div id="toast" class="toast hidden"></div>
 
-    <!-- Nickname + 4-Digit PIN Modal (auto-shown on first visit until saved) -->
-    <div id="profileModal" class="modal-backdrop {% if nickname %}hidden{% endif %}" {% if nickname %}onclick="if(event.target===this) toggleProfileModal(false)"{% endif %}>
-        <div class="modal-card">
-            <h3>{% if nickname %}Switch Profile{% else %}Welcome to DocuMind Ops{% endif %}</h3>
-            <p>{% if nickname %}Enter a different nickname and 4-digit PIN to switch chats.{% else %}Set a nickname and 4-digit PIN once to save your chats across devices. You won't be asked again on this device!{% endif %}</p>
-            <form action="/profile/connect" method="post" class="modal-form">
-                <input type="text" name="nickname" placeholder="Nickname (e.g. shushank)" value="{{ nickname }}" required maxlength="30">
-                <input type="password" name="pin" placeholder="4-digit PIN (e.g. 1234)" pattern="\d{4}" maxlength="4" inputmode="numeric" required>
-                <div class="modal-actions">
-                    {% if nickname %}
-                        <button type="button" class="btn-ghost" onclick="toggleProfileModal(false)">Cancel</button>
-                    {% endif %}
-                    <button type="submit" class="btn-primary" style="width:auto;">Continue →</button>
-                </div>
-            </form>
-        </div>
-    </div>
-
     <div class="studio-shell">
         <div id="railBackdrop" class="rail-backdrop" onclick="toggleSidebar(false)"></div>
 
@@ -60,10 +42,6 @@
                     <p class="empty-hint">No chats yet.</p>
                 {% endfor %}
             </nav>
-
-            <button type="button" class="btn-ghost" style="width:100%;" onclick="toggleProfileModal(true)">
-                {% if nickname %}👤 {{ nickname }} (Switch){% else %}🔑 Save / Sync Chats (PIN){% endif %}
-            </button>
         </aside>
 
         <!-- Main Studio Workspace -->
@@ -234,10 +212,6 @@
                     row.style.display = text.includes(q) ? 'flex' : 'none';
                 });
             });
-        }
-
-        function toggleProfileModal(open) {
-            document.getElementById('profileModal')?.classList.toggle('hidden', !open);
         }
 
         function showToast(msg) {
