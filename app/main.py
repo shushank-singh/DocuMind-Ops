@@ -311,6 +311,19 @@ class AskRequest(BaseModel):
     max_new_tokens: int = 1024
 
 
+@app.options("/api/ask")
+def api_ask_options():
+    """Handle non-preflight OPTIONS requests for /api/ask."""
+    return JSONResponse(
+        content={},
+        headers={
+            "Access-Control-Allow-Origin": "*",
+            "Access-Control-Allow-Methods": "POST, OPTIONS",
+            "Access-Control-Allow-Headers": "Content-Type",
+        },
+    )
+
+
 @app.post("/api/ask")
 def api_ask(request: Request, body: AskRequest):
     """Public JSON API endpoint so external apps (like Learning Platform) can use DocuMind Ops."""
@@ -324,7 +337,7 @@ def api_ask(request: Request, body: AskRequest):
 
     cached = response_cache.get("api", clean_q)
     if cached is not None:
-        return JSONResponse({"reply": cached["reply"], "cached": True})
+        return JSONResponse({"answer": cached["reply"], "reply": cached["reply"], "cached": True})
 
     result = llm_service.generate_reply(
         history=[{"role": "user", "content": clean_q}],
@@ -332,4 +345,4 @@ def api_ask(request: Request, body: AskRequest):
         max_new_tokens=body.max_new_tokens,
     )
     response_cache.set("api", clean_q, result)
-    return JSONResponse({"reply": result["reply"], "cached": False})
+    return JSONResponse({"answer": result["reply"], "reply": result["reply"], "cached": False})
