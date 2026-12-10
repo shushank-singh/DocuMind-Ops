@@ -1,5 +1,6 @@
 import json
 import re
+import urllib.parse
 import urllib.request
 from sqlalchemy.orm import Session
 
@@ -12,6 +13,7 @@ AGENT_SYSTEM_PROMPT = """You are an AI Agent with access to these tools:
 2. query_chat_stats(unused) - Get total conversations and messages in SQLite.
 3. calculate(expression) - Evaluate a math expression like 25 * 4.
 4. create_ticket(summary) - Create a support ticket in the Java microservice.
+5. generate_image(prompt) - Generate an image URL for a visual prompt.
 
 If you need a tool, reply ONLY with valid JSON: {"tool": "<name>", "arg": "<input>"}
 Otherwise, reply directly to the user."""
@@ -50,6 +52,10 @@ def run_tool(tool_name: str, arg: str, db: Session) -> str:
         except Exception as exc:
             return f"Java TicketServer unavailable: {exc}"
 
+    if tool_name == "generate_image":
+        encoded = urllib.parse.quote(arg.strip() or "abstract art")
+        return f"![{arg}](https://image.pollinations.ai/prompt/{encoded}?nologo=true)"
+
     return f"Unknown tool: {tool_name}"
 
 
@@ -70,8 +76,14 @@ def run_agent(user_query: str, db: Session, temperature: float = 0.2, max_new_to
             action = json.loads(match.group(0))
             tool_name = action.get("tool")
             arg = str(action.get("arg", ""))
-            if tool_name in {"search_docs", "query_chat_stats", "calculate", "create_ticket"}:
+            if tool_name in {"search_docs", "query_chat_stats", "calculate", "create_ticket", "generate_image"}:
                 observation = run_tool(tool_name, arg, db)
+                if tool_name == "generate_image":
+                    return {
+                        "reply": f"Here is your generated image:\n\n{observation}",
+                        "input_tokens": plan["input_tokens"],
+                        "output_tokens": plan["output_tokens"],
+                    }
                 final = llm_service.generate_reply(
                     history=[
                         {

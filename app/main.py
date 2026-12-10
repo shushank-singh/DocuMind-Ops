@@ -1,4 +1,6 @@
+import re
 import time
+import urllib.parse
 import uuid
 from contextlib import asynccontextmanager
 from fastapi import Depends, FastAPI, File, Form, HTTPException, Request, UploadFile
@@ -11,6 +13,7 @@ from sqlalchemy.orm import Session
 
 from app.agent_service import run_agent
 from app.database import Conversation, Message, RequestLog, get_db, init_db
+from app.image_service import generate_image_markdown, is_image_request
 from app.llm_service import llm_service
 from app.ops_service import rate_limiter, response_cache
 from app.rag_service import rag_service
@@ -39,6 +42,17 @@ def generate_placeholder_reply(user_message: str) -> str:
         f"[Phase 1 Echo] I received your message: '{user_message}'. "
         "In Phase 2, we will replace this with a real Transformer/LLM!"
     )
+
+
+def maybe_attach_image(user_text: str, reply: str) -> str:
+    """Ensure an embedded base64 image is included when the user asks for an image."""
+    if "data:image/" in reply or "image.pollinations.ai/prompt/" in reply:
+        return reply
+    if is_image_request(user_text):
+        img_md = generate_image_markdown(user_text)
+        if img_md:
+            return f"{img_md}\n\n{reply}"
+    return reply
 
 
 SESSION_COOKIE = "documind_uid"
@@ -262,12 +276,13 @@ async def send_message(
         raise
 
     latency_ms = round((time.perf_counter() - start_time) * 1000, 1)
+    final_reply = maybe_attach_image(clean_text, result["reply"])
 
     user_msg = Message(conversation_id=chat_id, role="user", content=clean_text)
     assistant_msg = Message(
         conversation_id=chat_id,
         role="assistant",
-        content=result["reply"],
+        content=final_reply,
     )
     log_entry = RequestLog(
         mode=resolved_mode,
@@ -282,7 +297,7 @@ async def send_message(
     db.commit()
 
     if wants_json:
-        resp = JSONResponse({"reply": result["reply"], "title": chat.title, "chat_id": chat.id})
+        resp = JSONResponse({"reply": final_reply, "title": chat.title, "chat_id": chat.id})
     else:
         resp = RedirectResponse(url=f"/?chat_id={chat_id}", status_code=303)
     if is_new:
