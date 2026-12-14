@@ -1,20 +1,20 @@
 import re
 import time
-import urllib.parse
+import base64
 import uuid
 from contextlib import asynccontextmanager
 from fastapi import Depends, FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
+from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from app.agent_service import run_agent
-from app.database import Conversation, Message, RagTurn, RequestLog, get_db, init_db
+from app.database import Conversation, GeneratedImage, Message, RagTurn, RequestLog, get_db, init_db
 from app.document_answers import answer_documents
-from app.image_service import generate_image_markdown, is_image_request
+from app.image_service import STYLES, SIZES, ImageUnavailable, generate_image, is_image_request, render_image
 from app.llm_service import llm_service
 from app.memory import build_history
 from app.ops_service import rate_limiter, response_cache
@@ -44,17 +44,6 @@ def generate_placeholder_reply(user_message: str) -> str:
         f"[Phase 1 Echo] I received your message: '{user_message}'. "
         "In Phase 2, we will replace this with a real Transformer/LLM!"
     )
-
-
-def maybe_attach_image(user_text: str, reply: str) -> str:
-    """Ensure an embedded base64 image is included when the user asks for an image."""
-    if "data:image/" in reply or "image.pollinations.ai/prompt/" in reply:
-        return reply
-    if is_image_request(user_text):
-        img_md = generate_image_markdown(user_text)
-        if img_md:
-            return f"{img_md}\n\n{reply}"
-    return reply
 
 
 SESSION_COOKIE = "documind_uid"
@@ -111,11 +100,55 @@ def home(request: Request, chat_id: int | None = None, db: Session = Depends(get
             "active_chat": active_chat,
             "messages": messages,
             "documents": rag_service.filenames(db, active_chat.id),
+            "image_styles": STYLES,
+            "image_ratios": SIZES,
         },
     )
     if is_new:
         resp.set_cookie(SESSION_COOKIE, sid, httponly=True, max_age=60 * 60 * 24 * 30, samesite="lax")
     return resp
+
+
+def owned_image(request, db, message_id):
+    sid, _ = get_session_id(request)
+    image = (db.query(GeneratedImage).join(Message).join(Conversation)
+             .filter(GeneratedImage.message_id == message_id, Conversation.session_id == sid).first())
+    if not image:
+        raise HTTPException(status_code=404, detail="Image not found.")
+    return image
+
+
+@app.get("/images/{message_id}")
+def view_image(request: Request, message_id: int, download: bool = False, db: Session = Depends(get_db)):
+    image = owned_image(request, db, message_id)
+    disposition = "attachment" if download else "inline"
+    return Response(image.content, media_type="image/jpeg", headers={
+        "Cache-Control": "private, no-store",
+        "Content-Disposition": f'{disposition}; filename="documind-{image.seed}.jpg"',
+    })
+
+
+@app.post("/images/{message_id}/regenerate")
+def regenerate_image(request: Request, message_id: int, db: Session = Depends(get_db)):
+    if not rate_limiter.allow(request.client.host if request.client else "unknown"):
+        raise HTTPException(status_code=429, detail="Too many requests. Wait a minute and retry.")
+    image = owned_image(request, db, message_id)
+    try:
+        fresh = render_image(image.prompt, image.style, image.ratio)
+    except ImageUnavailable as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    image.content, image.seed = fresh.content, fresh.seed
+    db.commit()
+    return {"url": image.url}
+
+
+def request_image(text, style, ratio):
+    try:
+        return generate_image(text, style, ratio)
+    except ImageUnavailable as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
 
 
 @app.post("/chats/new")
@@ -164,6 +197,9 @@ def regenerate_last(
         return RedirectResponse(url=f"/?chat_id={chat_id}", status_code=303)
 
     previous = messages.pop() if messages[-1].role == "assistant" else None
+    if previous and previous.image:
+        regenerate_image(request, previous.id, db)
+        return RedirectResponse(url=f"/?chat_id={chat_id}", status_code=303)
     if messages:
         history = build_history(messages[:-1])
         options = dict(temperature=temperature, top_p=top_p, max_new_tokens=max_new_tokens)
@@ -212,6 +248,8 @@ def send_message(
     top_p: float = Form(0.9),
     max_new_tokens: int = Form(1024),
     mode: str = Form("chat"),
+    image_style: str = Form("Auto"),
+    image_ratio: str = Form("1:1"),
     use_rag: bool = Form(False),
     use_agent: bool = Form(False),
     file: list[UploadFile] = File(default=[]),
@@ -254,11 +292,17 @@ def send_message(
     use_agent = not attached and (use_agent or mode == "agent")
     use_rag = use_rag or (mode == "rag")
     resolved_mode = "agent" if use_agent else ("rag" if use_rag else "chat")
+    wants_image = not use_rag and (mode == "image" or is_image_request(clean_text))
     start_time = time.perf_counter()
     # A repeated prompt can have new history, new documents or tool side effects.
     history = build_history(past_messages)
+    image = None
     try:
-        if use_agent:
+        if wants_image:
+            resolved_mode = "image"
+            image = request_image(clean_text, image_style, image_ratio)
+            result = {"reply": f"{image.style} · {image.ratio}", "input_tokens": 0, "output_tokens": 0}
+        elif use_agent:
             result = run_agent(
                 clean_text, db=db, chat=chat, history=history,
                 temperature=temperature, max_new_tokens=max_new_tokens,
@@ -277,13 +321,15 @@ def send_message(
                 top_p=top_p,
                 max_new_tokens=max_new_tokens,
             )
+    except HTTPException:
+        raise
     except Exception as exc:
         if wants_json:
             return JSONResponse({"error": str(exc)}, status_code=500)
         raise
 
     latency_ms = round((time.perf_counter() - start_time) * 1000, 1)
-    final_reply = result["reply"] if "sources" in result else maybe_attach_image(clean_text, result["reply"])
+    final_reply = result["reply"]
 
     user_msg = Message(conversation_id=chat_id, role="user", content=clean_text)
     if "sources" in result:
@@ -292,6 +338,7 @@ def send_message(
         conversation_id=chat_id,
         role="assistant",
         content=final_reply,
+        image=image,
     )
     log_entry = RequestLog(
         mode=resolved_mode,
@@ -307,6 +354,8 @@ def send_message(
 
     if wants_json:
         resp = JSONResponse({"reply": final_reply, "title": chat.title, "chat_id": chat.id,
+                             "image": {"id": image.message_id, "url": image.url,
+                                       "prompt": image.prompt} if image else None,
                              "sources": result.get("sources", []),
                              "documents": rag_service.filenames(db, chat.id)})
     else:
@@ -318,6 +367,8 @@ def send_message(
 
 class AskRequest(BaseModel):
     question: str
+    image_style: str = "Auto"
+    image_ratio: str = "1:1"
     temperature: float = 0.7
     max_new_tokens: int = 1024
 
@@ -345,6 +396,11 @@ def api_ask(request: Request, body: AskRequest):
     clean_q = body.question.strip()
     if not clean_q:
         raise HTTPException(status_code=400, detail="Question cannot be empty.")
+    if is_image_request(clean_q):
+        image = request_image(clean_q, body.image_style, body.image_ratio)
+        encoded = base64.b64encode(image.content).decode("ascii")
+        reply = f"![Generated image](data:image/jpeg;base64,{encoded})"
+        return {"answer": reply, "reply": reply, "cached": False}
 
     sid, is_new = get_session_id(request)
     key = (sid, clean_q, body.temperature, body.max_new_tokens)

@@ -1,7 +1,7 @@
 import os
 from datetime import datetime, timezone
 from sqlalchemy import Boolean, Column, DateTime, Float, ForeignKey, Integer, LargeBinary, String, Text, UniqueConstraint, create_engine, text
-from sqlalchemy.orm import declarative_base, relationship, sessionmaker
+from sqlalchemy.orm import declarative_base, deferred, relationship, sessionmaker
 
 DATABASE_URL = os.getenv("DATABASE_URL", "sqlite:///./documind.db")
 if DATABASE_URL.startswith("postgres://"):
@@ -59,6 +59,21 @@ class Message(Base):
 
     conversation = relationship("Conversation", back_populates="messages")
     rag_turn = relationship("RagTurn", uselist=False, cascade="all, delete-orphan")
+    image = relationship("GeneratedImage", uselist=False, cascade="all, delete-orphan")
+
+
+class GeneratedImage(Base):
+    __tablename__ = "generated_images"
+    message_id = Column(Integer, ForeignKey("messages.id"), primary_key=True)
+    prompt = Column(Text, nullable=False)
+    style = Column(String(32), nullable=False)
+    ratio = Column(String(12), nullable=False)
+    seed = Column(Integer, nullable=False)
+    content = deferred(Column(LargeBinary, nullable=False))
+
+    @property
+    def url(self):
+        return f"/images/{self.message_id}?v={self.seed}"
 
 
 class RagTurn(Base):

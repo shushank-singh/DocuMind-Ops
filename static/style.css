@@ -1016,3 +1016,40 @@ body {
     overflow-y: hidden;
     padding: 0.4em 0;
 }
+
+#imageOptions:not([hidden]), .image-actions {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+.btn-attach[hidden] { display: none; }
+#imageOptions label, .generated-image details, .image-actions span {
+    color: var(--text-muted);
+    font-size: 0.85rem;
+}
+#imageOptions select, .image-actions a, .image-actions button {
+    background: var(--bg-elevated);
+    color: var(--text-main);
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    padding: 8px 12px;
+    font: inherit;
+    cursor: pointer;
+    text-decoration: none;
+}
+#imageOptions select { margin-left: 4px; }
+.generated-image { margin-top: 10px; font-size: 0.88rem; }
+.generated-image img {
+    display: block;
+    max-width: 100%;
+    max-height: 60vh;
+    height: auto;
+    border-radius: 14px;
+}
+.image-actions { margin: 12px 0; }
+.image-actions a { color: #7ee4c2; }
+.image-actions :is(button, a):hover { border-color: var(--emerald); }
+.image-actions button:disabled { opacity: 0.55; cursor: wait; }
+.generated-image summary { cursor: pointer; margin-bottom: 6px; }
+.generated-image details { overflow-wrap: anywhere; line-height: 1.55; }

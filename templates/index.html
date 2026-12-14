@@ -81,7 +81,7 @@
                                     <span>{{ "You" if msg.role == "user" else "DocuMind Ops" }}</span>
                                     <div class="msg-actions">
                                         <button type="button" class="btn-mini" onclick="copyText(this)">Copy</button>
-                                        {% if msg.role == "assistant" and loop.last %}
+                                        {% if msg.role == "assistant" and loop.last and not msg.image %}
                                             <form action="/chats/{{ active_chat.id }}/regenerate" method="post" style="display:inline;">
                                                 <button type="submit" class="btn-mini">↻ Regenerate</button>
                                             </form>
@@ -89,6 +89,9 @@
                                     </div>
                                 </div>
                                 <div class="markdown-body" data-raw="{{ msg.content | e }}">{{ msg.content }}</div>
+                                {% if msg.image %}
+                                <div class="generated-image" data-id="{{ msg.id }}" data-url="{{ msg.image.url }}" data-prompt="{{ msg.image.prompt }}"></div>
+                                {% endif %}
                             </div>
                         </article>
                     {% else %}
@@ -128,10 +131,19 @@
                             <label class="mode-tab"><input type="radio" name="mode" value="chat" {% if not documents %}checked{% endif %} onchange="updatePlaceholder('chat')"><span>Chat</span></label>
                             <label class="mode-tab"><input type="radio" name="mode" value="rag" {% if documents %}checked{% endif %} onchange="updatePlaceholder('rag')"><span id="ragLabel">RAG{% if documents %} ({{ documents|length }}){% endif %}</span></label>
                             <label class="mode-tab"><input type="radio" name="mode" value="agent" onchange="updatePlaceholder('agent')"><span>Agent</span></label>
+                            <label class="mode-tab"><input type="radio" name="mode" value="image" onchange="updatePlaceholder('image')"><span>Image</span></label>
                             <span id="attachedFileBadge" class="attached-badge hidden">
                                 <span id="attachedFileName"></span>
                                 <button type="button" class="btn-clear-file" onclick="clearAttachedFile()" title="Remove file">&times;</button>
                             </span>
+                        </div>
+                        <div id="imageOptions" hidden>
+                            <label>Style
+                                <select name="image_style">{% for style in image_styles %}<option>{{ style }}</option>{% endfor %}</select>
+                            </label>
+                            <label>Aspect ratio
+                                <select name="image_ratio">{% for ratio in image_ratios %}<option>{{ ratio }}</option>{% endfor %}</select>
+                            </label>
                         </div>
                         <details id="documentList" {% if not documents %}hidden{% endif %}>
                             <summary>Documents in this chat</summary>
@@ -163,6 +175,7 @@
         </main>
     </div>
 
+    <script src="/static/images.js"></script>
     <script>
         // Render Markdown + add Copy buttons to code blocks
         document.querySelectorAll('.markdown-body').forEach(el => {
@@ -240,7 +253,12 @@
 
         function updatePlaceholder(mode) {
             if (!input) return;
+            const imageMode = mode === 'image';
+            document.getElementById('imageOptions').hidden = !imageMode;
+            document.querySelector('.btn-attach').hidden = imageMode;
+            if (imageMode) clearAttachedFile();
             if (mode === 'rag') input.placeholder = 'Ask about your uploaded documents...';
+            else if (imageMode) input.placeholder = 'Describe your image, setting, lighting and colors...';
             else if (mode === 'agent') input.placeholder = 'Ask Agent to calculate, check DB, or create tickets...';
             else input.placeholder = 'Ask DocuMind anything...';
         }
@@ -255,6 +273,7 @@
 
         async function submitChat(e) {
             if (e && e.preventDefault) e.preventDefault();
+            if (document.getElementById('sendBtn')?.disabled) return false;
             const form = document.getElementById('sendForm');
             if (!form || !input || !input.value.trim()) {
                 showToast('Please enter a message first');
@@ -263,6 +282,10 @@
 
             const userText = input.value.trim();
             const formData = new FormData(form);
+            if (formData.get('mode') !== 'image') {
+                formData.delete('image_style');
+                formData.delete('image_ratio');
+            }
             if (!document.getElementById('fileInput').files.length) formData.delete('file');
             document.querySelectorAll('#paramsDrawer input').forEach(p => {
                 if (p.name) formData.set(p.name, p.value);
@@ -276,8 +299,10 @@
             if (welcome) welcome.classList.add('hidden');
 
             const thinking = document.getElementById('thinkingIndicator');
+            if (thinking) thinking.lastChild.textContent = formData.get('mode') === 'image' ? ' Creating image...' : ' DocuMind is thinking...';
+            let userBubble;
             if (feed) {
-                const userBubble = document.createElement('article');
+                userBubble = document.createElement('article');
                 userBubble.className = 'card-msg user';
                 userBubble.innerHTML = `
                     <div class="card-avatar">YOU</div>
@@ -307,6 +332,8 @@
 
                 if (!res.ok || data.error) {
                     const errMsg = data.error || data.detail || `Server error (${res.status})`;
+                    userBubble?.remove();
+                    if (!input.value) input.value = userText;
                     showToast(errMsg);
                     return false;
                 }
@@ -342,11 +369,19 @@
                     const mdEl = aiBubble.querySelector('.markdown-body');
                     mdEl.setAttribute('data-raw', data.reply);
                     renderMessage(mdEl, data.reply);
+                    if (data.image) {
+                        const container = document.createElement('div');
+                        container.className = 'generated-image';
+                        mdEl.after(container);
+                        showGeneratedImage(container, data.image);
+                    }
                     feed.insertBefore(aiBubble, thinking);
                     feed.scrollTop = feed.scrollHeight;
                 }
             } catch (err) {
                 thinking?.classList.add('hidden');
+                userBubble?.remove();
+                if (!input.value) input.value = userText;
                 showToast('Network error. Please try again.');
             } finally {
                 if (btn) { btn.disabled = false; btn.textContent = '↑'; }

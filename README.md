@@ -14,6 +14,10 @@ An end-to-end **Enterprise AI Knowledge, Agent & LLMOps Platform** built with **
   - Answers include source quotes with PDF page numbers or text passage numbers. The app checks quotes against retrieved text. Review the quotes to confirm the model's interpretation.
   - Each file can contain up to 10 MB and 500 passages. Scanned PDFs require OCR before upload. Retrieval sends up to six passages per question, so ask narrower questions for large collections.
   - The app stores filenames, extracted text and optional vectors in the chat database. Deleting a chat removes its documents. Use persistent storage for the database to retain files across redeployments. In cloud mode, retrieved passages and chat context go to the configured model provider.
+- **Image generation (`app/image_service.py`)**
+  - Choose **Image**, select a style and aspect ratio, and describe the scene. **Enhanced prompt** shows what was sent. **Download JPG** saves the current version. **Regenerate** replaces it on success, so download any version you want to keep first.
+  - Prompts go to an external image provider. If `HF_TOKEN` is set, the app tries Hugging Face first. It uses Pollinations otherwise or if Hugging Face fails. Set `POLLINATIONS_API_KEY` on the server for authenticated requests. Public access can be limited. Keep keys out of source control.
+  - Images are stored with the chat in the database. Deleting the chat deletes its images. The app fits output to the chosen dimensions, which can crop edges.
 - **AI Agent & Tool Use (`app/agent_service.py`)**
   - ReAct-style agent loop with `search_docs`, `query_chat_stats`, `calculate`, and `create_ticket` tools.
 - **LLMOps & Monitoring (`app/ops_service.py`, `ops_dashboard.py`, `Dockerfile`)**

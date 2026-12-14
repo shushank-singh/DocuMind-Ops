@@ -1,6 +1,5 @@
 import json
 import re
-import urllib.parse
 import urllib.request
 from sqlalchemy.orm import Session
 from app.calculator import calculate, direct_expression, is_word_problem, math_reply
@@ -15,7 +14,6 @@ AGENT_SYSTEM_PROMPT = """You are an AI Agent with access to these tools:
 2. query_chat_stats(unused) - Get conversation and message counts for this session.
 3. calculate(expression) - Evaluate a math expression like 25 * 4.
 4. create_ticket(summary) - Create a support ticket in the Java microservice.
-5. generate_image(prompt) - Generate an image URL for a visual prompt.
 
 If you need a tool, reply ONLY with valid JSON: {"tool": "<name>", "arg": "<input>"}
 Otherwise, reply directly to the user."""
@@ -52,10 +50,6 @@ def run_tool(tool_name: str, arg: str, db: Session, chat: Conversation) -> str:
         except Exception as exc:
             return f"Java TicketServer unavailable: {exc}"
 
-    if tool_name == "generate_image":
-        encoded = urllib.parse.quote(arg.strip() or "abstract art")
-        return f"![{arg}](https://image.pollinations.ai/prompt/{encoded}?nologo=true)"
-
     return f"Unknown tool: {tool_name}"
 
 
@@ -86,7 +80,7 @@ def run_agent(user_query: str, db: Session, *, chat: Conversation, history: list
             action = json.loads(match.group(0))
             tool_name = action.get("tool")
             arg = str(action.get("arg", ""))
-            if tool_name in {"search_docs", "query_chat_stats", "calculate", "create_ticket", "generate_image"}:
+            if tool_name in {"search_docs", "query_chat_stats", "calculate", "create_ticket"}:
                 if tool_name == "search_docs":
                     result = answer_documents(rag_service, db, chat.id, user_query, history,
                                               temperature=temperature, max_new_tokens=max_new_tokens)
@@ -100,12 +94,6 @@ def run_agent(user_query: str, db: Session, *, chat: Conversation, history: list
                         plan["reply"] = str(error)
                     return plan
                 observation = run_tool(tool_name, arg, db, chat)
-                if tool_name == "generate_image":
-                    return {
-                        "reply": f"Here is your generated image:\n\n{observation}",
-                        "input_tokens": plan["input_tokens"],
-                        "output_tokens": plan["output_tokens"],
-                    }
                 final = llm_service.generate_reply(
                     allow_math=False,
                     history=[
