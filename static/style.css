@@ -1004,3 +1004,8 @@ body {
         font-size: 16px; /* Prevents iOS auto-zoom on focus */
     }
 }
+.markdown-body .katex-display {
+    overflow-x: auto;
+    overflow-y: hidden;
+    padding: 0.4em 0;
+}

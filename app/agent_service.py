@@ -3,6 +3,7 @@ import re
 import urllib.parse
 import urllib.request
 from sqlalchemy.orm import Session
+from app.calculator import calculate, direct_expression, is_word_problem, math_reply
 
 from app.database import Conversation, Message
 from app.llm_service import llm_service
@@ -33,11 +34,9 @@ def run_tool(tool_name: str, arg: str, db: Session, chat: Conversation) -> str:
         return f"Your session has {chats} conversations and {msgs} messages."
 
     if tool_name == "calculate":
-        if not re.fullmatch(r"[0-9+\-*/().\s]+", arg):
-            return "Invalid math expression."
         try:
-            return str(eval(arg, {"__builtins__": {}}))
-        except Exception as exc:
+            return calculate(arg)[0]
+        except ValueError as exc:
             return f"Calculation error: {exc}"
 
     if tool_name == "create_ticket":
@@ -62,7 +61,13 @@ def run_tool(tool_name: str, arg: str, db: Session, chat: Conversation) -> str:
 def run_agent(user_query: str, db: Session, *, chat: Conversation, history: list[dict],
               temperature: float = 0.2, max_new_tokens: int = 150) -> dict:
     """Run a 2-step Think -> Tool -> Observe -> Answer workflow."""
+    if direct_expression(user_query) or is_word_problem(user_query):
+        return llm_service.generate_reply(
+            [*history, {"role": "user", "content": user_query}],
+            temperature=temperature, max_new_tokens=max_new_tokens,
+        )
     plan = llm_service.generate_reply(
+        allow_math=False,
         history=[*history, {"role": "user", "content": f"{AGENT_SYSTEM_PROMPT}\n\nUser: {user_query}"}],
         temperature=temperature,
         max_new_tokens=max_new_tokens,
@@ -78,6 +83,12 @@ def run_agent(user_query: str, db: Session, *, chat: Conversation, history: list
             tool_name = action.get("tool")
             arg = str(action.get("arg", ""))
             if tool_name in {"search_docs", "query_chat_stats", "calculate", "create_ticket", "generate_image"}:
+                if tool_name == "calculate":
+                    try:
+                        plan["reply"] = math_reply(arg, user_query)
+                    except ValueError as error:
+                        plan["reply"] = str(error)
+                    return plan
                 observation = run_tool(tool_name, arg, db, chat)
                 if tool_name == "generate_image":
                     return {
@@ -86,6 +97,7 @@ def run_agent(user_query: str, db: Session, *, chat: Conversation, history: list
                         "output_tokens": plan["output_tokens"],
                     }
                 final = llm_service.generate_reply(
+                    allow_math=False,
                     history=[
                         *history,
                         {
