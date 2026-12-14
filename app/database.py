@@ -23,6 +23,12 @@ class Conversation(Base):
 
     messages = relationship("Message", back_populates="conversation", cascade="all, delete-orphan")
     documents = relationship("Document", cascade="all, delete-orphan")
+    pin = relationship("ChatPin", uselist=False, cascade="all, delete-orphan", lazy="joined")
+
+
+class ChatPin(Base):
+    __tablename__ = "chat_pins"
+    conversation_id = Column(Integer, ForeignKey("conversations.id"), primary_key=True)
 
 
 class Document(Base):

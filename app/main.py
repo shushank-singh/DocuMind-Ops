@@ -9,10 +9,11 @@ from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Resp
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from pydantic import BaseModel
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.agent_service import run_agent
-from app.database import Conversation, GeneratedImage, Message, RagTurn, RequestLog, get_db, init_db
+from app.database import ChatPin, Conversation, Document, GeneratedImage, Message, RagTurn, RequestLog, get_db, init_db
 from app.document_answers import answer_documents
 from app.image_service import STYLES, SIZES, ImageUnavailable, generate_image, is_image_request, render_image
 from app.llm_service import llm_service
@@ -60,12 +61,17 @@ def get_session_id(request: Request) -> tuple[str, bool]:
 @app.api_route("/", methods=["GET", "HEAD"], response_class=HTMLResponse)
 def home(request: Request, chat_id: int | None = None, db: Session = Depends(get_db)):
     sid, is_new = get_session_id(request)
-    conversations = (
-        db.query(Conversation)
+    latest = (db.query(func.max(Message.created_at))
+              .filter(Message.conversation_id == Conversation.id).scalar_subquery())
+    activity = func.coalesce(latest, Conversation.created_at)
+    rows = (
+        db.query(Conversation, activity)
         .filter(Conversation.session_id == sid)
-        .order_by(Conversation.created_at.desc())
+        .order_by(activity.desc(), Conversation.id.desc())
         .all()
     )
+    conversations = [chat for chat, _ in rows]
+    last_active = {chat.id: timestamp for chat, timestamp in rows}
 
     active_chat = None
     messages = []
@@ -83,6 +89,7 @@ def home(request: Request, chat_id: int | None = None, db: Session = Depends(get
         db.commit()
         db.refresh(active_chat)
         conversations = [active_chat]
+        last_active[active_chat.id] = active_chat.created_at
 
     if active_chat:
         messages = (
@@ -97,6 +104,7 @@ def home(request: Request, chat_id: int | None = None, db: Session = Depends(get
         name="index.html",
         context={
             "conversations": conversations,
+            "last_active": last_active,
             "active_chat": active_chat,
             "messages": messages,
             "documents": rag_service.filenames(db, active_chat.id),
@@ -164,6 +172,45 @@ def create_chat(request: Request, db: Session = Depends(get_db)):
     return resp
 
 
+@app.post("/chats/{chat_id}/manage")
+def manage_chat(request: Request, chat_id: int, action: str = Form(...),
+                title: str = Form(""), db: Session = Depends(get_db)):
+    sid, _ = get_session_id(request)
+    chat = db.query(Conversation).filter_by(id=chat_id, session_id=sid).first()
+    if not chat:
+        raise HTTPException(404, "Chat not found.")
+    if action == "rename":
+        name = " ".join(title.split())
+        if not 1 <= len(name) <= 200:
+            raise HTTPException(422, "Enter a title between 1 and 200 characters.")
+        chat.title = name
+    elif action == "pin":
+        if not chat.pin:
+            chat.pin = ChatPin()
+    elif action == "unpin":
+        chat.pin = None
+    else:
+        raise HTTPException(400, "Unknown chat action.")
+    db.commit()
+    return {"title": chat.title, "pinned": chat.pin is not None}
+
+
+@app.get("/library")
+def library(request: Request, db: Session = Depends(get_db)):
+    sid, _ = get_session_id(request)
+    docs = (db.query(Document.filename, Conversation.id, Conversation.title)
+            .join(Conversation).filter(Conversation.session_id == sid)
+            .order_by(Document.id.desc()))
+    images = (db.query(GeneratedImage, Message.conversation_id, Conversation.title)
+              .select_from(GeneratedImage).join(Message).join(Conversation)
+              .filter(Conversation.session_id == sid).order_by(Message.id.desc()))
+    return JSONResponse({
+        "documents": [{"name": name, "chat": cid, "title": title} for name, cid, title in docs],
+        "images": [{"url": image.url, "message": image.message_id, "chat": cid, "title": title}
+                   for image, cid, title in images],
+    }, headers={"Cache-Control": "private, no-store"})
+
+
 @app.post("/chats/{chat_id}/delete")
 def delete_chat(request: Request, chat_id: int, db: Session = Depends(get_db)):
     sid, _ = get_session_id(request)
@@ -171,6 +218,10 @@ def delete_chat(request: Request, chat_id: int, db: Session = Depends(get_db)):
     if chat:
         db.delete(chat)
         db.commit()
+    if "application/json" in request.headers.get("accept", ""):
+        if not chat:
+            raise HTTPException(404, "Chat not found.")
+        return {"deleted": chat_id}
     return RedirectResponse(url="/", status_code=303)
 
 

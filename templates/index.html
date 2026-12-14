@@ -9,6 +9,8 @@
     <link rel="preload" href="/static/fonts/inter.woff2" as="font" type="font/woff2" crossorigin>
     <link rel="stylesheet" href="/static/design.css">
     <link rel="stylesheet" href="/static/style.css">
+    <link rel="stylesheet" href="/static/sidebar.css">
+    <script defer src="/static/sidebar.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.22/dist/katex.min.css">
     <script src="https://cdn.jsdelivr.net/npm/katex@0.16.22/dist/katex.min.js"></script>
@@ -24,38 +26,7 @@
     <div class="studio-shell">
         <div id="railBackdrop" class="rail-backdrop" onclick="toggleSidebar(false)"></div>
 
-        <!-- Left Session Rail -->
-        <aside class="rail" id="sidebarRail">
-            <div class="brand">
-                <img class="brand-mark" src="/static/mark.svg" alt="" width="38" height="38">
-                <div style="flex:1;">
-                    <h1>DocuMind <span>Ops</span></h1>
-                    <p class="brand-sub">AI Studio · RAG · Agent</p>
-                </div>
-                <button type="button" class="btn-close-rail" onclick="toggleSidebar(false)" title="Close menu">{{ icon('x') }}</button>
-            </div>
-
-            <form action="/chats/new" method="post">
-                <button type="submit" class="btn-primary">{{ icon('plus') }} New Chat</button>
-            </form>
-
-            <label class="search-field">{{ icon('search') }}
-                <input type="text" id="chatSearch" class="search-input" aria-label="Search chats" placeholder="Search chats">
-            </label>
-
-            <nav class="session-list" id="sessionList">
-                {% for chat in conversations %}
-                    <div class="session-row {% if active_chat and active_chat.id == chat.id %}active{% endif %}">
-                        <a href="/?chat_id={{ chat.id }}" class="session-link">{{ icon('message-square') }}<span>{{ chat.title }}</span></a>
-                        <form action="/chats/{{ chat.id }}/delete" method="post" class="delete-form">
-                            <button type="submit" class="btn-del" title="Delete chat">{{ icon('x') }}</button>
-                        </form>
-                    </div>
-                {% else %}
-                    <p class="empty-hint">No chats yet.</p>
-                {% endfor %}
-            </nav>
-        </aside>
+        {% include 'sidebar.html' %}
 
         <!-- Main Studio Workspace -->
         <main class="workspace">
@@ -68,9 +39,7 @@
                     </div>
                     <div class="topbar-actions">
                         <button type="button" class="btn-ghost" onclick="toggleParams()" title="Sampling Parameters">{{ icon('sliders-horizontal') }} <span class="hide-mobile">Parameters</span></button>
-                        <form action="/chats/{{ active_chat.id }}/delete" method="post" style="display:inline;">
-                            <button type="submit" class="btn-ghost btn-danger-ghost" title="Delete this chat">{{ icon('trash-2') }} <span class="hide-mobile">Delete</span></button>
-                        </form>
+                        <button type="button" id="deleteActive" class="btn-ghost btn-danger-ghost" title="Delete this chat">{{ icon('trash-2') }} <span class="hide-mobile">Delete</span></button>
                     </div>
                 </header>
 
@@ -83,7 +52,7 @@
 
                 <section class="feed" id="messageFeed">
                     {% for msg in messages %}
-                        <article class="card-msg {{ msg.role }}">
+                        <article id="message-{{ msg.id }}" class="card-msg {{ msg.role }}">
                             <div class="card-avatar">{{ icon('user-round' if msg.role == 'user' else 'sparkles') }}</div>
                             <div class="card-body">
                                 <div class="card-meta">
@@ -206,7 +175,11 @@
         });
 
         const feed = document.getElementById('messageFeed');
-        if (feed) feed.scrollTop = feed.scrollHeight;
+        if (feed) {
+            const target = location.hash.match(/^#message-\d+$/) && document.getElementById(location.hash.slice(1));
+            if (target) target.scrollIntoView({block: 'center'});
+            else feed.scrollTop = feed.scrollHeight;
+        }
 
         const input = document.getElementById('promptInput');
         if (input) {
@@ -224,26 +197,6 @@
             });
         }
 
-        // Escape closes mobile drawer & params
-        document.addEventListener('keydown', e => {
-            if (e.key === 'Escape') {
-                toggleSidebar(false);
-                document.getElementById('paramsDrawer')?.classList.add('hidden');
-            }
-        });
-
-        // Filter sidebar sessions
-        const search = document.getElementById('chatSearch');
-        if (search) {
-            search.addEventListener('input', () => {
-                const q = search.value.toLowerCase();
-                document.querySelectorAll('.session-row').forEach(row => {
-                    const text = row.querySelector('.session-link').textContent.toLowerCase();
-                    row.style.display = text.includes(q) ? 'flex' : 'none';
-                });
-            });
-        }
-
         function showToast(msg) {
             const toast = document.getElementById('toast');
             if (!toast) return;
@@ -255,11 +208,6 @@
 
         function toggleParams() {
             document.getElementById('paramsDrawer')?.classList.toggle('hidden');
-        }
-
-        function toggleSidebar(open) {
-            document.getElementById('sidebarRail')?.classList.toggle('open', open);
-            document.getElementById('railBackdrop')?.classList.toggle('open', open);
         }
 
         function updatePlaceholder(mode) {
@@ -351,6 +299,7 @@
 
                 if (data.chat_id) {
                     form.action = `/chats/${data.chat_id}/send`;
+                    updateActiveChat(data.chat_id, data.title);
                 }
                 if (data.documents?.length) {
                     const details = document.getElementById('documentList');

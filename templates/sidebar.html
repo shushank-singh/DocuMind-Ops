@@ -1,0 +1,56 @@
+﻿<aside class="rail" id="sidebarRail" aria-label="Chat sidebar">
+    <div class="brand">
+        <img class="brand-mark" src="/static/mark.svg" alt="" width="36" height="36">
+        <h1>DocuMind <span>Ops</span></h1>
+        <button type="button" class="rail-icon" id="collapseRail" aria-controls="sidebarRail" aria-expanded="true" title="Collapse sidebar">
+            {{ icon('panel-left-close') }}{{ icon('panel-left-open') }}
+        </button>
+        <button type="button" class="btn-close-rail" onclick="toggleSidebar(false)" title="Close menu">{{ icon('x') }}</button>
+    </div>
+    <form action="/chats/new" method="post">
+        <button type="submit" class="btn-primary" title="New chat" aria-label="New chat">{{ icon('plus') }}<span>New chat</span></button>
+    </form>
+    <label class="search-field">{{ icon('search') }}
+        <input type="search" id="chatSearch" class="search-input" aria-label="Search chats" placeholder="Search chats" aria-keyshortcuts="Control+k Meta+k">
+        <kbd>Ctrl K</kbd>
+    </label>
+    <button type="button" class="rail-icon" id="openSearch" title="Search chats (Ctrl+K)">{{ icon('search') }}</button>
+    <div class="library-links">
+        <button type="button" data-library="images" title="Image library">{{ icon('images') }}<span>Image library</span></button>
+        <button type="button" data-library="documents" title="Documents">{{ icon('folder-open') }}<span>Documents</span></button>
+    </div>
+    <nav class="session-list" id="sessionList" aria-label="Chat history">
+        {% for chat in conversations %}
+        <div class="session-row{% if active_chat.id == chat.id %} active{% endif %}"
+             data-id="{{ chat.id }}" data-pinned="{{ 'true' if chat.pin else 'false' }}"
+             data-activity="{{ last_active[chat.id].isoformat() }}Z">
+            <a href="/?chat_id={{ chat.id }}" class="session-link" title="{{ chat.title }}" {% if active_chat.id == chat.id %}aria-current="page"{% endif %}>
+                {{ icon('message-square') }}{{ icon('pin') }}<span>{{ chat.title }}</span>
+            </a>
+            <button type="button" class="rail-icon chat-menu-button" aria-label="Options for {{ chat.title }}" aria-expanded="false" aria-controls="chatActions">{{ icon('ellipsis') }}</button>
+        </div>
+        {% endfor %}
+    </nav>
+    <div id="chatActions" hidden>
+        <button type="button" data-action="pin">{{ icon('pin') }} Pin chat</button>
+        <button type="button" data-action="unpin">{{ icon('pin-off') }} Unpin chat</button>
+        <button type="button" data-action="rename">{{ icon('pencil') }} Rename</button>
+        <button type="button" data-action="delete">{{ icon('trash-2') }} Delete</button>
+    </div>
+</aside>
+
+<dialog id="chatDialog" aria-labelledby="chatDialogTitle">
+    <form id="chatDialogForm">
+        <header><h2 id="chatDialogTitle"></h2>
+            <button type="button" class="rail-icon" title="Close" onclick="this.closest('dialog').close()">{{ icon('x') }}</button>
+        </header>
+        <p id="chatDialogText"></p>
+        <input class="search-input" id="renameInput" aria-label="Chat title" maxlength="200">
+        <div id="libraryItems" hidden></div>
+        <p role="alert" id="chatDialogError"></p>
+        <footer>
+            <button type="button" class="btn-ghost" onclick="this.closest('dialog').close()">Cancel</button>
+            <button type="submit" class="btn-primary" id="confirmAction"></button>
+        </footer>
+    </form>
+</dialog>
