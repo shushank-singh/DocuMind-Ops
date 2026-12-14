@@ -391,7 +391,7 @@
 
         function copyText(btn) {
             const body = btn.closest('.card-body').querySelector('.markdown-body');
-            navigator.clipboard.writeText(body.getAttribute('data-raw') || body.innerText);
+            navigator.clipboard.writeText(readableMessage(body.getAttribute('data-raw') || body.innerText));
             showToast('Message copied');
         }
 
