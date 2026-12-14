@@ -1,0 +1,37 @@
+﻿<div class="welcome-stage" id="welcomeStage">
+    <div class="welcome-art" aria-hidden="true">
+        <svg viewBox="0 -16 760 164" fill="none">
+            <defs>
+                <linearGradient id="wave">
+                    <stop stop-color="#8b7cff" stop-opacity="0"/>
+                    <stop offset=".26" stop-color="#9983ff"/>
+                    <stop offset=".5" stop-color="#b7a6ff" stop-opacity=".06"/>
+                    <stop offset=".74" stop-color="#36d6bd"/>
+                    <stop offset="1" stop-color="#36d6bd" stop-opacity="0"/>
+                </linearGradient>
+            </defs>
+            <g stroke="url(#wave)" stroke-width=".9" opacity=".32">
+                {% for n in range(20) %}
+                <path d="M0 {{ 68 + n }} C145 {{ 130 - n * 6 }} 200 {{ -75 + n * 10 }} 380 66 S600 {{ 150 - n * 8 }} 760 {{ 49 + n }}"/>
+                {% endfor %}
+            </g>
+        </svg>
+        <img class="welcome-mark" src="/static/mark.svg" alt="" width="76" height="76">
+    </div>
+    <h3>What can we <span>explore today?</span></h3>
+    <p class="welcome-sub">Ask a question or start with an example.</p>
+    <div class="starter-grid">
+        {% for mode, glyph, title, example, prompt in [
+            ('chat', 'code-xml', 'Write code', 'Build a Python quiz', 'Help me build a quiz in Python. Show the code and explain how to run it.'),
+            ('image', 'image', 'Create an image', 'Paint a city in the clouds', 'A floating city above the clouds at sunrise, with hanging gardens and golden bridges'),
+            ('rag', 'files', 'Analyze a document', 'Summarize a PDF with sources', 'Summarize the key points of this document in simple language and cite the sources.'),
+            ('chat', 'brain', 'Learn a topic', 'Understand neural networks', 'Explain neural networks to a beginner using a simple everyday example.')
+        ] %}
+        <button type="button" class="starter" data-mode="{{ mode }}" data-prompt="{{ prompt }}">
+            <span class="starter-icon">{{ icon(glyph) }}</span>
+            <span><strong>{{ title }}</strong><small>{{ example }}</small></span>
+            {{ icon('arrow-up-right') }}
+        </button>
+        {% endfor %}
+    </div>
+</div>

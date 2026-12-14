@@ -1,0 +1,97 @@
+﻿.welcome-stage {
+    margin: auto;
+    width: min(100%, 690px);
+    text-align: center;
+    animation: riseIn .35s ease-out both;
+}
+.welcome-art {
+    display: grid;
+    place-items: center;
+    position: relative;
+    height: clamp(84px, 15vh, 128px);
+    margin-bottom: 12px;
+}
+.welcome-art svg { position: absolute; width: 112%; max-height: 100%; }
+.welcome-mark {
+    filter: drop-shadow(0 6px 22px rgb(139 124 255 / 30%));
+    animation: drift 5s ease-in-out infinite;
+}
+@keyframes drift { 50% { transform: translateY(-5px); } }
+.welcome-stage h3 {
+    font-size: clamp(1.85rem, 3.6vw, 2.9rem);
+    font-weight: 640;
+    letter-spacing: -.05em;
+    line-height: 1.13;
+    text-wrap: balance;
+}
+.welcome-stage h3 span {
+    background: linear-gradient(105deg, #baaaff 14%, #a09bff 48%, #61dfcb);
+    background-clip: text;
+    color: transparent;
+}
+.welcome-sub {
+    color: var(--text-muted);
+    margin: 14px auto 34px;
+    font-size: .98rem;
+    line-height: 1.5;
+}
+.starter-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+}
+.starter {
+    --tint: var(--accent-soft);
+    --ink: var(--accent-text);
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 14px;
+    text-align: left;
+    background: linear-gradient(115deg, var(--tint), transparent 48%), var(--bg-card);
+    color: var(--text-main);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-card);
+    padding: 19px 16px;
+    cursor: pointer;
+    transition: transform .18s, border-color .18s;
+}
+.starter:nth-child(2) { --ink: #ffb396; --tint: #ff8c601a; }
+.starter:nth-child(3) { --ink: var(--teal); --tint: var(--teal-soft); }
+.starter:nth-child(4) { --ink: #92caff; --tint: #65adff1a; }
+.starter-icon {
+    background: var(--tint);
+    color: var(--ink);
+    width: 42px;
+    aspect-ratio: 1;
+    display: grid;
+    place-items: center;
+    border-radius: 13px;
+}
+.starter-icon .icon { width: 22px; height: 22px; }
+.starter > .icon { color: var(--text-muted); width: 16px; }
+.starter strong { display: block; font-size: .94rem; font-weight: 600; letter-spacing: -.015em; }
+.starter small { display: block; margin-top: 5px; color: var(--text-muted); font-size: .81rem; }
+.starter:is(:hover,:focus-visible) { transform: translateY(-2px); border-color: var(--ink); }
+.starter:is(:hover,:focus-visible) > .icon { color: var(--ink); }
+@media (max-width: 1000px) {
+    .starter { gap: 9px; padding: 14px 12px; }
+    .starter small { font-size: .76rem; }
+}
+@media (max-width: 600px) {
+    .welcome-stage { max-width: 420px; padding: 0 6px; }
+    .welcome-mark { width: 54px; height: 54px; }
+    .welcome-art svg { width: 100%; }
+    .welcome-art { margin-bottom: 6px; }
+    .welcome-sub { margin: 10px auto 22px; font-size: .87rem; }
+    .starter-grid { grid-template-columns: 1fr; gap: 9px; }
+    .starter { padding: 12px; gap: 12px; }
+    .starter-icon { width: 36px; }
+}
+@media (max-height: 720px) {
+    .welcome-art { height: 58px; }
+    .welcome-mark { width: 48px; height: 48px; }
+    .welcome-sub { margin: 8px auto 16px; }
+    .starter { padding-block: 9px; }
+}
+@media (forced-colors: active) { .welcome-stage h3 span { color: CanvasText; } }

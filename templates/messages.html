@@ -1,0 +1,41 @@
+﻿{% macro message(role, msg=none, latest=false) %}
+<article class="card-msg {{ role }}" {% if msg %}id="message-{{ msg.id }}"{% endif %} aria-label="{{ 'You' if role == 'user' else 'DocuMind' }}">
+    {% if role == 'assistant' %}
+    <header class="message-author"><img src="/static/mark.svg" alt="" width="25" height="25">DocuMind <span>Ops</span></header>
+    {% endif %}
+    <div class="markdown-body">{{ msg.content if msg else '' }}</div>
+    {% if msg and msg.image %}
+    <div class="generated-image" data-id="{{ msg.id }}" data-url="{{ msg.image.url }}" data-prompt="{{ msg.image.prompt }}"></div>
+    {% endif %}
+    <div class="msg-actions">
+        <button type="button" class="message-action copy-message" title="Copy message" aria-label="Copy message">{{ icon('copy') }}{{ icon('check') }}</button>
+        {% if role == 'user' %}
+        <button type="button" class="message-action edit-message" title="Edit and resend" aria-label="Edit and resend">{{ icon('pencil') }}</button>
+        {% elif latest and not (msg and msg.image) %}
+        <form action="/chats/{{ active_chat.id }}/regenerate" method="post" class="regenerate-answer">
+            <button type="submit" class="message-action" title="Regenerate response" aria-label="Regenerate response">{{ icon('refresh-cw') }}</button>
+        </form>
+        {% endif %}
+    </div>
+</article>
+{% endmacro %}
+
+<template id="userMessage">{{ message('user') }}</template>
+<template id="assistantMessage">{{ message('assistant', latest=true) }}</template>
+<template id="codeTools">
+    <div class="code-tools">
+        <span></span>
+        <button class="message-action" type="button" title="Copy code" aria-label="Copy code">{{ icon('copy') }}{{ icon('check') }} Copy code</button>
+    </div>
+</template>
+<section class="feed" id="messageFeed" aria-label="Conversation">
+    {% for msg in messages %}
+        {{ message(msg.role, msg, loop.last) }}
+    {% else %}
+        {% include 'welcome.html' %}
+    {% endfor %}
+    <div id="thinkingIndicator" class="thinking hidden" role="status">
+        <span class="dot"></span><span class="dot"></span><span class="dot"></span> DocuMind is thinking...
+    </div>
+</section>
+<div class="jump-anchor"><button id="jumpLatest" type="button" hidden aria-label="Scroll to latest message" title="Scroll to latest message">{{ icon('arrow-down') }}</button></div>

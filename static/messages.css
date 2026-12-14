@@ -1,0 +1,192 @@
+﻿.feed {
+    --reading-width: 780px;
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
+    overscroll-behavior: contain;
+    padding: 30px max(24px, (100% - var(--reading-width)) / 2) 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+}
+.card-msg {
+    flex: none;
+    min-width: 0;
+    max-width: 100%;
+    scroll-margin-top: 22px;
+    animation: riseIn .18s ease-out both;
+}
+.card-msg.user {
+    align-self: flex-end;
+    max-width: 82%;
+}
+.user .markdown-body {
+    white-space: pre-wrap;
+    padding: 12px 18px;
+    border-radius: 20px 20px 5px 20px;
+    background: #27243e;
+    border: 1px solid #393553;
+}
+.message-author {
+    display: flex;
+    align-items: center;
+    font-size: .9rem;
+    font-weight: 650;
+    letter-spacing: -.02em;
+    margin-bottom: 12px;
+}
+.message-author img { margin-right: 9px; }
+.message-author span { color: var(--accent-text); margin-left: 4px; }
+.msg-actions { display: flex; align-items: center; gap: 3px; margin-top: 6px; }
+.user .msg-actions { justify-content: flex-end; }
+.message-action {
+    background: transparent;
+    border: 0;
+    border-radius: 8px;
+    display: inline-flex;
+    justify-content: center;
+    align-items: center;
+    color: var(--text-muted);
+    min-width: 32px;
+    min-height: 32px;
+    cursor: pointer;
+    gap: 6px;
+}
+.message-action .icon { width: 16px; height: 16px; }
+.message-action:is(:hover,:focus-visible) { color: var(--text-main); background: var(--bg-elevated); }
+.message-action.copied { color: var(--teal); }
+.message-action.copied .icon { animation: riseIn .18s ease-out both; }
+.message-action:not(.copied) .icon:nth-child(2), .message-action.copied .icon:first-child,
+.sending :is(.regenerate-answer,.edit-message) { display: none; }
+.markdown-body {
+    font-size: 1rem;
+    line-height: 1.72;
+    overflow-wrap: anywhere;
+    color: #e3e5ed;
+}
+.markdown-body.plain-text { white-space: pre-wrap; }
+.markdown-body :is(h1,h2,h3,h4,h5,h6) {
+    font-weight: 650;
+    color: var(--text-main);
+    line-height: 1.35;
+    letter-spacing: -.02em;
+    margin: 1.45em 0 .6em;
+}
+.markdown-body h1 { font-size: 1.45em; }
+.markdown-body h2 { font-size: 1.25em; }
+.markdown-body h3 { font-size: 1.1em; }
+.markdown-body :is(p,ul,ol,blockquote,table) { margin: 0 0 1em; }
+.markdown-body > :first-child { margin-top: 0; }
+.markdown-body > :last-child, .markdown-body li > p:last-child { margin-bottom: 0; }
+.markdown-body :is(ul,ol) { padding-left: 1.5em; }
+.markdown-body li { padding-left: .25em; margin: .38em 0; }
+.markdown-body li::marker { color: var(--accent-text); font-weight: 600; }
+.markdown-body blockquote {
+    border-left: 3px solid var(--accent);
+    padding: 12px 16px;
+    border-radius: 0 10px 10px 0;
+    background: var(--accent-soft);
+}
+.markdown-body blockquote > :last-child { margin-bottom: 0; }
+.markdown-body hr { border: none; border-top: 1px solid var(--border); margin: 24px 0; }
+.markdown-body a { color: var(--accent-text); text-underline-offset: 3px; }
+.markdown-body img { max-width: 100%; height: auto; border-radius: var(--radius); }
+.markdown-body table {
+    display: block;
+    width: fit-content;
+    max-width: 100%;
+    overflow-x: auto;
+    border-collapse: separate;
+    border-spacing: 0;
+    border-radius: var(--radius);
+    border: 1px solid var(--border);
+    font-size: .91em;
+    line-height: 1.5;
+}
+.markdown-body :is(th,td) {
+    padding: 10px 15px;
+    min-width: 112px;
+    vertical-align: top;
+    text-align: left;
+}
+.markdown-body th { font-weight: 600; background: var(--bg-elevated); color: var(--text-main); }
+.markdown-body td { border-top: 1px solid var(--border); }
+.markdown-body tr:nth-child(even) { background: var(--bg-rail); }
+.markdown-body code {
+    font: .88em/1.6 var(--font-code);
+    color: #8ddfd0;
+    background: var(--bg-elevated);
+    border-radius: 5px;
+    padding: .12em .32em;
+}
+.markdown-body pre {
+    margin: 0 0 18px;
+    background: #090b10;
+    border: 1px solid var(--border);
+    border-radius: 0 0 12px 12px;
+    padding: 16px;
+    overflow: auto;
+}
+.markdown-body pre code { background: transparent; padding: 0; color: var(--text-main); }
+.code-tools {
+    padding: 4px 9px 4px 16px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: .78rem;
+    color: var(--text-muted);
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-bottom: 0;
+    border-radius: 12px 12px 0 0;
+}
+.code-tools button { font-size: inherit; padding: 0 8px; }
+.markdown-body .source-heading {
+    border-top: 1px solid var(--border);
+    padding-top: 16px;
+    margin: 22px 0 8px;
+    color: var(--text-muted);
+    font-size: .83rem;
+}
+.markdown-body .source-list { list-style: none; padding-left: 0; }
+.markdown-body .source-list li {
+    font-size: .86rem;
+    padding: 10px 14px;
+    color: var(--text-muted);
+    background: var(--bg-card);
+    border-radius: 10px;
+}
+.source-list code { color: var(--text-main); background: transparent; font: inherit; padding: 0; }
+.source-list code:first-of-type { color: var(--teal); font-weight: 550; }
+.jump-anchor { position: relative; z-index: 2; height: 0; }
+#jumpLatest {
+    position: absolute;
+    bottom: 12px;
+    right: max(15px, (100% - 900px) / 2);
+    width: 38px;
+    height: 38px;
+    cursor: pointer;
+    border-radius: 50%;
+    background: var(--bg-elevated);
+    color: var(--text-main);
+    border: 1px solid #444958;
+    box-shadow: var(--shadow);
+}
+#jumpLatest:hover { border-color: var(--accent); }
+#editNotice:not([hidden]) {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: .82rem;
+    color: var(--accent-text);
+    width: 100%;
+    padding: 0 10px;
+}
+@media (max-width: 768px) {
+    .feed { padding: 18px 16px; gap: 16px; }
+    .card-msg.user { max-width: 91%; }
+    .user .markdown-body { padding: 10px 14px; }
+    .markdown-body { font-size: .95rem; line-height: 1.65; }
+    .message-action { min-height: 36px; min-width: 36px; }
+}

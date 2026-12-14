@@ -10,11 +10,13 @@
     <link rel="stylesheet" href="/static/design.css">
     <link rel="stylesheet" href="/static/style.css">
     <link rel="stylesheet" href="/static/sidebar.css">
+    <link rel="stylesheet" href="/static/welcome.css">
+    <link rel="stylesheet" href="/static/messages.css">
     <script defer src="/static/sidebar.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+    <script src="/static/vendor/marked.umd.js"></script>
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.22/dist/katex.min.css">
     <script src="https://cdn.jsdelivr.net/npm/katex@0.16.22/dist/katex.min.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/dompurify@3/dist/purify.min.js"></script>
+    <script src="/static/vendor/purify.min.js"></script>
     <script src="/static/math.js"></script>
 </head>
 <body>
@@ -50,58 +52,7 @@
                     <label>Max Tokens <input form="sendForm" type="number" name="max_new_tokens" value="1024" min="50" max="4096" step="50"></label>
                 </div>
 
-                <section class="feed" id="messageFeed">
-                    {% for msg in messages %}
-                        <article id="message-{{ msg.id }}" class="card-msg {{ msg.role }}">
-                            <div class="card-avatar">{{ icon('user-round' if msg.role == 'user' else 'sparkles') }}</div>
-                            <div class="card-body">
-                                <div class="card-meta">
-                                    <span>{{ "You" if msg.role == "user" else "DocuMind Ops" }}</span>
-                                    <div class="msg-actions">
-                                        <button type="button" class="btn-mini" onclick="copyText(this)">{{ icon('copy') }} Copy</button>
-                                        {% if msg.role == "assistant" and loop.last and not msg.image %}
-                                            <form action="/chats/{{ active_chat.id }}/regenerate" method="post" style="display:inline;">
-                                                <button type="submit" class="btn-mini">{{ icon('refresh-cw') }} Regenerate</button>
-                                            </form>
-                                        {% endif %}
-                                    </div>
-                                </div>
-                                <div class="markdown-body" data-raw="{{ msg.content | e }}">{{ msg.content }}</div>
-                                {% if msg.image %}
-                                <div class="generated-image" data-id="{{ msg.id }}" data-url="{{ msg.image.url }}" data-prompt="{{ msg.image.prompt }}"></div>
-                                {% endif %}
-                            </div>
-                        </article>
-                    {% else %}
-                        <div class="welcome-stage" id="welcomeStage">
-                            <img class="welcome-mark" src="/static/mark.svg" alt="" width="72" height="72">
-                            <h3>How can I help you today?</h3>
-                            <p class="welcome-sub">Ask about coding, deep learning, general knowledge, health, or finance.</p>
-                            <div class="prompt-chips">
-                                <button type="button" class="chip" onclick="usePrompt('Explain Deep Learning and Neural Networks in simple words with an example')">
-                                    <span class="chip-title">{{ icon('brain') }} Deep Learning</span>
-                                    <span class="chip-desc">Explore neural networks</span>
-                                </button>
-                                <button type="button" class="chip" onclick="usePrompt('Explain Python decorators with a short real-world example')">
-                                    <span class="chip-title">{{ icon('code-xml') }} Python Programming</span>
-                                    <span class="chip-desc">Learn clean code & concepts</span>
-                                </button>
-                                <button type="button" class="chip" onclick="usePrompt('Act as a helpful health guide and share 5 daily habits for better immunity and energy')">
-                                    <span class="chip-title">{{ icon('heart-pulse') }} Health & Wellness</span>
-                                    <span class="chip-desc">Daily tips & medical awareness</span>
-                                </button>
-                                <button type="button" class="chip" onclick="usePrompt('Act as a CA and explain income tax saving basics and smart budgeting for beginners')">
-                                    <span class="chip-title">{{ icon('briefcase-business') }} CA & Finance</span>
-                                    <span class="chip-desc">Tax saving & smart budgeting</span>
-                                </button>
-                            </div>
-                        </div>
-                    {% endfor %}
-
-                    <div id="thinkingIndicator" class="thinking hidden">
-                        <span class="dot"></span><span class="dot"></span><span class="dot"></span> DocuMind is thinking...
-                    </div>
-                </section>
+                {% include 'messages.html' %}
 
                 <footer class="composer-wrap">
                     <form id="sendForm" class="composer-shell" action="/chats/{{ active_chat.id }}/send" method="post" enctype="multipart/form-data">
@@ -127,6 +78,10 @@
                             <summary>Documents in this chat</summary>
                             <ul>{% for name in documents %}<li>{{ name }}</li>{% endfor %}</ul>
                         </details>
+                        <div id="editNotice" hidden>
+                            <span>Editing a copy · Sends as a new message</span>
+                            <button type="button" class="message-action" title="Cancel edit" aria-label="Cancel edit">{{ icon('x') }}</button>
+                        </div>
                         <div class="composer-pill">
                             <label class="btn-attach" title="Attach PDF / TXT / MD">
                                 {{ icon('paperclip') }}
@@ -156,39 +111,15 @@
     <template id="downloadIcon">{{ icon('download') }}</template>
     <template id="refreshIcon">{{ icon('refresh-cw') }}</template>
     <script src="/static/images.js"></script>
+    <script src="/static/messages.js"></script>
     <script>
-        // Render Markdown + add Copy buttons to code blocks
-        document.querySelectorAll('.markdown-body').forEach(el => {
-            const raw = el.getAttribute('data-raw') || el.textContent;
-            renderMessage(el, raw);
-            el.querySelectorAll('pre').forEach(pre => {
-                const btn = document.createElement('button');
-                btn.type = 'button';
-                btn.className = 'copy-code-btn';
-                btn.innerHTML = '{{ icon("copy") }} Copy code';
-                btn.onclick = () => {
-                    navigator.clipboard.writeText(pre.innerText);
-                    showToast('Code copied to clipboard');
-                };
-                pre.appendChild(btn);
-            });
-        });
-
-        const feed = document.getElementById('messageFeed');
-        if (feed) {
-            const target = location.hash.match(/^#message-\d+$/) && document.getElementById(location.hash.slice(1));
-            if (target) target.scrollIntoView({block: 'center'});
-            else feed.scrollTop = feed.scrollHeight;
-        }
-
-        const input = document.getElementById('promptInput');
         if (input) {
             input.addEventListener('input', () => {
                 input.style.height = 'auto';
                 input.style.height = Math.min(input.scrollHeight, 160) + 'px';
             });
             input.addEventListener('keydown', e => {
-                if (e.key === 'Enter' && !e.shiftKey) {
+                    if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
                     e.preventDefault();
                     if (input.value.trim()) {
                         submitChat(e);
@@ -261,22 +192,15 @@
             if (thinking) thinking.lastChild.textContent = formData.get('mode') === 'image' ? ' Creating image...' : ' DocuMind is thinking...';
             let userBubble;
             if (feed) {
-                userBubble = document.createElement('article');
-                userBubble.className = 'card-msg user';
-                userBubble.innerHTML = `
-                    <div class="card-avatar">{{ icon('user-round') }}</div>
-                    <div class="card-body">
-                        <div class="card-meta"><span>You</span></div>
-                        <div class="markdown-body"></div>
-                    </div>`;
-                userBubble.querySelector('.markdown-body').textContent = userText;
+                userBubble = newMessage('user', userText);
                 feed.insertBefore(userBubble, thinking);
                 thinking?.classList.remove('hidden');
-                feed.scrollTop = feed.scrollHeight;
+                scrollToLatest();
             }
 
             const btn = document.getElementById('sendBtn');
-            if (btn) { btn.disabled = true; }
+            if (btn) btn.disabled = true;
+            feed.classList.add('sending');
 
             try {
                 const res = await fetch(form.action, {
@@ -289,10 +213,11 @@
                 try { data = JSON.parse(rawText); } catch (_) {}
                 thinking?.classList.add('hidden');
 
-                if (!res.ok || data.error) {
+                if (!res.ok || data.error || !data.reply) {
                     const errMsg = data.error || data.detail || `Server error (${res.status})`;
                     userBubble?.remove();
-                    if (!input.value) input.value = userText;
+                    welcome?.classList.remove('hidden');
+                    if (!input.value) setDraft(userText);
                     showToast(errMsg);
                     return false;
                 }
@@ -313,56 +238,57 @@
                 }
 
                 if (feed && data.reply) {
-                    const aiBubble = document.createElement('article');
-                    aiBubble.className = 'card-msg assistant';
-                    aiBubble.innerHTML = `
-                        <div class="card-avatar">{{ icon('sparkles') }}</div>
-                        <div class="card-body">
-                            <div class="card-meta">
-                                <span>DocuMind Ops</span>
-                                <div class="msg-actions">
-                                    <button type="button" class="btn-mini" onclick="copyText(this)">{{ icon('copy') }} Copy</button>
-                                </div>
-                            </div>
-                            <div class="markdown-body"></div>
-                        </div>`;
-                    const mdEl = aiBubble.querySelector('.markdown-body');
-                    mdEl.setAttribute('data-raw', data.reply);
-                    renderMessage(mdEl, data.reply);
+                    const follow = jumpLatest.hidden;
+                    const aiBubble = newMessage('assistant', data.reply);
+                    feed.querySelectorAll('.regenerate-answer').forEach(form => form.remove());
                     if (data.image) {
+                        aiBubble.querySelector('.regenerate-answer')?.remove();
+                        const mdEl = aiBubble.querySelector('.markdown-body');
                         const container = document.createElement('div');
                         container.className = 'generated-image';
                         mdEl.after(container);
                         showGeneratedImage(container, data.image);
                     }
                     feed.insertBefore(aiBubble, thinking);
-                    feed.scrollTop = feed.scrollHeight;
+                    finishEditing(false);
+                    if (follow) aiBubble.scrollIntoView({block:'start'});
+                    updateJumpButton();
                 }
             } catch (err) {
                 thinking?.classList.add('hidden');
                 userBubble?.remove();
-                if (!input.value) input.value = userText;
+                welcome?.classList.remove('hidden');
+                if (!input.value) setDraft(userText);
                 showToast('Network error. Please try again.');
             } finally {
-                if (btn) { btn.disabled = false; }
+                if (btn) btn.disabled = false;
+                feed.classList.remove('sending');
             }
             return false;
         }
 
-        function copyText(btn) {
-            const body = btn.closest('.card-body').querySelector('.markdown-body');
-            navigator.clipboard.writeText(readableMessage(body.getAttribute('data-raw') || body.innerText));
-            showToast('Message copied');
-        }
-
-        function usePrompt(text, mode = 'chat') {
-            const radio = document.querySelector(`input[name="mode"][value="${mode}"]`);
-            if (radio) radio.checked = true;
-            if (input) {
-                input.value = text;
-                submitChat();
-            }
-        }
+        let lastExample = '';
+        document.querySelectorAll('.starter').forEach(card => {
+            card.addEventListener('click', () => {
+                const { mode, prompt } = card.dataset;
+                const files = document.getElementById('fileInput');
+                if (files.files.length && mode !== 'rag') {
+                    showToast('Remove the attached file first to switch modes.');
+                    return;
+                }
+                document.querySelector('input[name="mode"][value="' + mode + '"]').checked = true;
+                updatePlaceholder(mode);
+                if (!input.value.trim() || input.value === lastExample) {
+                    input.value = lastExample = prompt;
+                    input.dispatchEvent(new Event('input'));
+                    input.select();
+                }
+                input.focus();
+                if (mode === 'rag' && !files.files.length && document.getElementById('documentList').hidden) {
+                    files.click();
+                }
+            });
+        });
 
         function onAttachFile(fileInput) {
             const badge = document.getElementById('attachedFileBadge');

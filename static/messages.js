@@ -1,0 +1,112 @@
+﻿const feed = document.getElementById('messageFeed');
+const input = document.getElementById('promptInput');
+const jumpLatest = document.getElementById('jumpLatest');
+const editNotice = document.getElementById('editNotice');
+let savedDraft = null;
+
+function setDraft(text) {
+    input.value = text;
+    input.dispatchEvent(new Event('input'));
+    input.focus();
+}
+
+function finishEditing(restore) {
+    if (savedDraft === null) return;
+    const draft = savedDraft;
+    savedDraft = null;
+    editNotice.hidden = true;
+    if (restore) setDraft(draft);
+}
+
+async function copyContent(button, text) {
+    try {
+        await navigator.clipboard.writeText(text);
+        button.classList.add('copied');
+        clearTimeout(button.copyTimeout);
+        const label = button.title;
+        button.setAttribute('aria-label', 'Copied');
+        button.copyTimeout = setTimeout(() => {
+            button.classList.remove('copied');
+            button.setAttribute('aria-label', label);
+        }, 1600);
+    } catch {
+        showToast('Clipboard unavailable. Select the text to copy it.');
+    }
+}
+
+function formatAnswer(body, text) {
+    renderMessage(body, text);
+    if (!window.marked || !window.DOMPurify) {
+        body.classList.add('plain-text');
+        return;
+    }
+    for (const pre of body.querySelectorAll('pre')) {
+        const code = pre.querySelector('code') || pre;
+        const bar = document.getElementById('codeTools').content.firstElementChild.cloneNode(true);
+        const language = code.className.match(/language-([\w+#.-]+)/)?.[1];
+        bar.querySelector('span').textContent = language || 'Code';
+        const button = bar.querySelector('button');
+        button.onclick = () => copyContent(button, code.textContent);
+        pre.before(bar);
+    }
+    for (const p of body.querySelectorAll('p')) {
+        if (p.textContent.trim() === 'Sources' && p.nextElementSibling?.tagName === 'UL') {
+            p.classList.add('source-heading');
+            p.nextElementSibling.classList.add('source-list');
+        }
+    }
+}
+
+function prepareMessage(article, text) {
+    const body = article.querySelector('.markdown-body');
+    const user = article.classList.contains('user');
+    const actions = article.querySelector(':scope > .msg-actions');
+    const copy = actions.querySelector('.copy-message');
+    copy.onclick = () => copyContent(copy, user ? text : readableMessage(text));
+    if (user) {
+        body.textContent = text;
+        actions.querySelector('.edit-message').onclick = () => {
+            if (savedDraft === null) savedDraft = input.value;
+            editNotice.hidden = false;
+            setDraft(text);
+        };
+    } else {
+        formatAnswer(body, text);
+    }
+    return article;
+}
+
+function newMessage(role, text) {
+    const template = document.getElementById(role + 'Message');
+    return prepareMessage(template.content.firstElementChild.cloneNode(true), text);
+}
+
+function updateJumpButton() {
+    jumpLatest.hidden = !feed.querySelector('.card-msg') ||
+        feed.scrollHeight - feed.scrollTop - feed.clientHeight < 90;
+}
+
+function scrollToLatest() {
+    feed.scrollTop = feed.scrollHeight;
+    updateJumpButton();
+}
+
+if (feed) {
+    for (const article of feed.querySelectorAll(':scope > .card-msg')) {
+        prepareMessage(article, article.querySelector('.markdown-body').textContent);
+    }
+    const target = /^#message-\d+$/.test(location.hash) && document.getElementById(location.hash.slice(1));
+    if (target) target.scrollIntoView({block:'center'});
+    else if (!document.getElementById('welcomeStage')) scrollToLatest();
+    jumpLatest.onclick = scrollToLatest;
+    feed.addEventListener('scroll', updateJumpButton, {passive:true});
+    feed.addEventListener('load', updateJumpButton, true);
+    new ResizeObserver(updateJumpButton).observe(feed);
+    editNotice.querySelector('button').onclick = () => finishEditing(true);
+    input.addEventListener('keydown', event => {
+        if (event.key === 'Escape' && savedDraft !== null) {
+            event.stopPropagation();
+            finishEditing(true);
+        }
+    });
+}

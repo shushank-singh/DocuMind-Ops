@@ -261,42 +261,6 @@ body {
     display: none !important;
 }
 
-/* Message Feed */
-.feed {
-    flex: 1;
-    overflow-y: auto;
-    scroll-behavior: smooth;
-    padding: 24px 6%;
-    display: flex;
-    flex-direction: column;
-    gap: 18px;
-}
-
-.card-msg {
-    display: flex;
-    gap: 14px;
-    padding: 16px 18px;
-    border-radius: var(--radius-card);
-    max-width: 76%;
-    backdrop-filter: blur(8px);
-    transition: transform 0.2s ease, box-shadow 0.2s ease;
-}
-
-.card-msg.user {
-    align-self: flex-start;
-    background: var(--accent-soft);
-    border: 1px solid rgb(139 124 255 / 22%);
-    animation: slideInLeft 0.28s ease-out both;
-}
-
-.card-msg.assistant {
-    align-self: flex-end;
-    background: var(--bg-card);
-    border: 1px solid var(--border);
-
-    animation: slideInRight 0.32s cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-
 .btn-danger-ghost:hover {
     color: var(--danger);
     border-color: var(--danger);
@@ -308,268 +272,6 @@ body {
     background: var(--teal-soft);
     padding: 4px 10px;
     border-radius: 99px;
-}
-
-.card-avatar {
-    width: 34px;
-    height: 34px;
-    border-radius: var(--radius);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 0.7rem;
-    font-weight: 700;
-    flex-shrink: 0;
-    background: var(--bg-elevated);
-    color: var(--teal);
-}
-
-.card-msg.assistant .card-avatar { background: var(--teal-soft); }
-.card-msg.user .card-avatar {
-    background: var(--accent-fill);
-    color: #fff;
-}
-
-.card-body {
-    flex: 1;
-    min-width: 0;
-}
-
-.card-meta {
-    flex-wrap: wrap;
-    gap: var(--space-2);
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    font-size: 0.78rem;
-    color: var(--text-muted);
-    margin-bottom: 6px;
-}
-
-.msg-actions {
-    display: flex;
-    gap: 6px;
-}
-
-.btn-mini {
-    background: var(--bg-elevated);
-    border: 1px solid var(--border);
-    color: var(--text-muted);
-    font-size: 0.72rem;
-    padding: 2px 8px;
-    border-radius: 5px;
-    cursor: pointer;
-}
-
-.btn-mini:hover {
-    color: var(--text-main);
-}
-
-/* Markdown Styling */
-.markdown-body a { color: var(--accent-text); text-underline-offset: 3px; }
-.markdown-body {
-    line-height: 1.65;
-    font-size: 0.95rem;
-    overflow-wrap: anywhere;
-    word-break: break-word;
-}
-
-.markdown-body h1,
-.markdown-body h2,
-.markdown-body h3 {
-    margin: 10px 0 6px;
-    font-size: 1.05rem;
-    color: var(--text-main);
-}
-
-.markdown-body ul,
-.markdown-body ol {
-    padding-left: 20px;
-    margin: 6px 0 10px;
-}
-
-.markdown-body li {
-    margin-bottom: 4px;
-}
-
-.markdown-body table {
-    display: block;
-    overflow-x: auto;
-    max-width: 100%;
-    border-collapse: collapse;
-    margin: 8px 0;
-    font-size: 0.85rem;
-}
-
-.markdown-body th,
-.markdown-body td {
-    border: 1px solid var(--border);
-    padding: 6px 10px;
-}
-
-.markdown-body p {
-    margin-bottom: 8px;
-}
-
-.markdown-body img {
-    max-width: 100%;
-    height: auto;
-    border-radius: 12px;
-    margin: 10px 0;
-    border: 1px solid var(--border);
-    display: block;
-    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
-}
-
-.markdown-body p:last-child {
-    margin-bottom: 0;
-}
-
-.markdown-body code {
-    font-family: var(--font-code);
-    background: var(--bg-base);
-    padding: 2px 6px;
-    border-radius: 4px;
-    font-size: 0.85em;
-    color: var(--teal);
-}
-
-.markdown-body pre {
-    position: relative;
-    background: #05070b;
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-    padding: 14px;
-    margin: 10px 0;
-    overflow-x: auto;
-}
-
-.markdown-body pre code {
-    background: transparent;
-    padding: 0;
-    color: var(--text-main);
-}
-
-.copy-code-btn {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--space-1);
-    position: absolute;
-    top: 8px;
-    right: 8px;
-    background: var(--bg-elevated);
-    border: 1px solid var(--border);
-    color: var(--text-muted);
-    font-size: 0.7rem;
-    padding: 3px 8px;
-    border-radius: 5px;
-    cursor: pointer;
-}
-
-.copy-code-btn:hover {
-    color: #fff;
-}
-.copy-code-btn .icon { width: 14px; height: 14px; }
-
-/* Welcome & Chips */
-.welcome-stage {
-    margin: auto;
-    text-align: center;
-    width: 100%;
-    max-width: 600px;
-}
-
-.welcome-stage h3 {
-    font-size: clamp(1.6rem, 2.7vw, 2.25rem);
-    font-weight: 650;
-    letter-spacing: -0.045em;
-    margin-bottom: 10px;
-}
-
-.welcome-stage p {
-    color: var(--text-muted);
-    margin-bottom: 20px;
-}
-
-.prompt-chips {
-    display: grid;
-    grid-template-columns: repeat(2, 1fr);
-    gap: 10px;
-}
-
-.welcome-mark {
-    display: block;
-    margin: 0 auto 22px;
-    filter: drop-shadow(0 8px 22px rgb(139 124 255 / 28%));
-}
-
-.welcome-stage h3 {
-    animation: riseIn 0.45s ease-out both;
-}
-
-.welcome-sub {
-    color: var(--text-muted);
-    font-size: 0.92rem;
-    margin-bottom: 28px;
-    animation: riseIn 0.55s ease-out both;
-}
-
-.chip {
-    position: relative;
-    --chip-accent: var(--accent-text);
-    --chip-tint: var(--accent-soft);
-    padding: var(--space-4);
-    border-radius: var(--radius-card);
-    border: 1px solid var(--border);
-    background: var(--bg-card);
-    backdrop-filter: blur(8px);
-    color: var(--text-main);
-    cursor: pointer;
-    text-align: left;
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
-    padding-left: 62px;
-    gap: 4px;
-    transition: border-color 0.2s, transform 0.2s, box-shadow 0.2s;
-    animation: riseIn 0.5s ease-out both;
-}
-
-.chip:nth-child(2) { animation-delay: 0.06s; }
-.chip:nth-child(3) { animation-delay: 0.12s; }
-.chip:nth-child(4) { animation-delay: 0.18s; }
-
-.chip:hover {
-    border-color: var(--chip-accent);
-    transform: translateY(-3px);
-    box-shadow: var(--shadow);
-}
-
-.chip-title .icon {
-    position: absolute;
-    left: 14px;
-    top: 50%;
-    transform: translateY(-50%);
-    width: 36px;
-    height: 36px;
-    padding: var(--space-2);
-    border-radius: var(--radius);
-    background: var(--chip-tint);
-    color: var(--chip-accent);
-}
-.chip:nth-child(2), .chip:nth-child(3) {
-    --chip-accent: var(--teal);
-    --chip-tint: var(--teal-soft);
-}
-.chip-title {
-    font-size: 0.9rem;
-    font-weight: 600;
-}
-
-.chip-desc {
-    font-size: 0.81rem;
-    line-height: 1.5;
-    color: var(--text-muted);
 }
 
 .toast {
@@ -748,16 +450,6 @@ body {
     to { opacity: 1; transform: translateY(0); }
 }
 
-@keyframes slideInLeft {
-    from { opacity: 0; transform: translateX(-16px) scale(0.98); }
-    to { opacity: 1; transform: translateX(0) scale(1); }
-}
-
-@keyframes slideInRight {
-    from { opacity: 0; transform: translateX(16px) scale(0.98); }
-    to { opacity: 1; transform: translateX(0) scale(1); }
-}
-
 .btn-send:active {
     transform: scale(0.92);
 }
@@ -796,11 +488,7 @@ body {
 @media (max-width: 768px) {
     .mode-tab span { padding: 7px 9px; gap: 5px; font-size: 0.8rem; }
     .mode-switch { gap: 2px; }
-    .welcome-mark { width: 48px; height: 48px; margin-bottom: 14px; }
-    .chip { padding: 12px 12px 12px 62px; }
-    .welcome-sub { font-size: 0.86rem; }
     .btn-ghost { padding: 8px; }
-    .btn-mini { gap: 4px; }
     .btn-menu {
         display: inline-flex;
         align-items: center;
@@ -865,46 +553,10 @@ body {
         padding: 10px 14px;
     }
 
-    .feed {
-        padding: 14px 10px;
-        gap: 12px;
-    }
-
-    .card-msg {
-        max-width: 88%;
-        min-width: 0;
-        padding: 12px 14px;
-        gap: 0;
-        border-radius: var(--radius-card);
-    }
-
-    .card-avatar {
-        display: none;
-    }
-
-    .card-meta {
-        gap: 8px;
-        font-size: 0.72rem;
-    }
-
-    .markdown-body {
-        font-size: 0.92rem;
-        line-height: 1.55;
-    }
-
-    .markdown-body pre {
-        padding: 10px;
-        font-size: 0.82rem;
-        max-width: 100%;
-    }
-
     .status-pill {
         display: none;
     }
 
-    .prompt-chips {
-        grid-template-columns: 1fr;
-    }
 
     .hide-mobile {
         display: none;
