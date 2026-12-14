@@ -2,8 +2,12 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>DocuMind Ops — AI Studio</title>
+    <meta name="theme-color" content="#0d0f14">
+    <link rel="icon" href="/static/mark.svg" type="image/svg+xml">
+    <link rel="preload" href="/static/fonts/inter.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="stylesheet" href="/static/design.css">
     <link rel="stylesheet" href="/static/style.css">
     <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.22/dist/katex.min.css">
@@ -12,6 +16,9 @@
     <script src="/static/math.js"></script>
 </head>
 <body>
+    {% macro icon(name) -%}
+    <svg class="icon" aria-hidden="true"><use href="/static/icons.svg#{{ name }}"></use></svg>
+    {%- endmacro %}
     <div id="toast" class="toast hidden"></div>
 
     <div class="studio-shell">
@@ -20,26 +27,28 @@
         <!-- Left Session Rail -->
         <aside class="rail" id="sidebarRail">
             <div class="brand">
-                <div class="brand-dot"></div>
+                <img class="brand-mark" src="/static/mark.svg" alt="" width="38" height="38">
                 <div style="flex:1;">
                     <h1>DocuMind <span>Ops</span></h1>
                     <p class="brand-sub">AI Studio · RAG · Agent</p>
                 </div>
-                <button type="button" class="btn-close-rail" onclick="toggleSidebar(false)" title="Close menu">&times;</button>
+                <button type="button" class="btn-close-rail" onclick="toggleSidebar(false)" title="Close menu">{{ icon('x') }}</button>
             </div>
 
             <form action="/chats/new" method="post">
-                <button type="submit" class="btn-primary">+ New Chat</button>
+                <button type="submit" class="btn-primary">{{ icon('plus') }} New Chat</button>
             </form>
 
-            <input type="text" id="chatSearch" class="search-input" placeholder="Search chats...">
+            <label class="search-field">{{ icon('search') }}
+                <input type="text" id="chatSearch" class="search-input" aria-label="Search chats" placeholder="Search chats">
+            </label>
 
             <nav class="session-list" id="sessionList">
                 {% for chat in conversations %}
                     <div class="session-row {% if active_chat and active_chat.id == chat.id %}active{% endif %}">
-                        <a href="/?chat_id={{ chat.id }}" class="session-link">{{ chat.title }}</a>
+                        <a href="/?chat_id={{ chat.id }}" class="session-link">{{ icon('message-square') }}<span>{{ chat.title }}</span></a>
                         <form action="/chats/{{ chat.id }}/delete" method="post" class="delete-form">
-                            <button type="submit" class="btn-del" title="Delete chat">&times;</button>
+                            <button type="submit" class="btn-del" title="Delete chat">{{ icon('x') }}</button>
                         </form>
                     </div>
                 {% else %}
@@ -53,14 +62,14 @@
             {% if active_chat %}
                 <header class="topbar">
                     <div class="topbar-title">
-                        <button type="button" class="btn-menu" onclick="toggleSidebar(true)" title="Open chats">☰</button>
+                        <button type="button" class="btn-menu" onclick="toggleSidebar(true)" title="Open chats">{{ icon('panel-left') }}</button>
                         <span class="status-pill">Online</span>
                         <h2>{{ active_chat.title }}</h2>
                     </div>
                     <div class="topbar-actions">
-                        <button type="button" class="btn-ghost" onclick="toggleParams()" title="Sampling Parameters">⚙ <span class="hide-mobile">Parameters</span></button>
+                        <button type="button" class="btn-ghost" onclick="toggleParams()" title="Sampling Parameters">{{ icon('sliders-horizontal') }} <span class="hide-mobile">Parameters</span></button>
                         <form action="/chats/{{ active_chat.id }}/delete" method="post" style="display:inline;">
-                            <button type="submit" class="btn-ghost btn-danger-ghost" title="Delete this chat">🗑 <span class="hide-mobile">Delete</span></button>
+                            <button type="submit" class="btn-ghost btn-danger-ghost" title="Delete this chat">{{ icon('trash-2') }} <span class="hide-mobile">Delete</span></button>
                         </form>
                     </div>
                 </header>
@@ -75,15 +84,15 @@
                 <section class="feed" id="messageFeed">
                     {% for msg in messages %}
                         <article class="card-msg {{ msg.role }}">
-                            <div class="card-avatar">{{ "YOU" if msg.role == "user" else "AI" }}</div>
+                            <div class="card-avatar">{{ icon('user-round' if msg.role == 'user' else 'sparkles') }}</div>
                             <div class="card-body">
                                 <div class="card-meta">
                                     <span>{{ "You" if msg.role == "user" else "DocuMind Ops" }}</span>
                                     <div class="msg-actions">
-                                        <button type="button" class="btn-mini" onclick="copyText(this)">Copy</button>
+                                        <button type="button" class="btn-mini" onclick="copyText(this)">{{ icon('copy') }} Copy</button>
                                         {% if msg.role == "assistant" and loop.last and not msg.image %}
                                             <form action="/chats/{{ active_chat.id }}/regenerate" method="post" style="display:inline;">
-                                                <button type="submit" class="btn-mini">↻ Regenerate</button>
+                                                <button type="submit" class="btn-mini">{{ icon('refresh-cw') }} Regenerate</button>
                                             </form>
                                         {% endif %}
                                     </div>
@@ -96,24 +105,24 @@
                         </article>
                     {% else %}
                         <div class="welcome-stage" id="welcomeStage">
-                            <div class="welcome-orb"></div>
+                            <img class="welcome-mark" src="/static/mark.svg" alt="" width="72" height="72">
                             <h3>How can I help you today?</h3>
                             <p class="welcome-sub">Ask about coding, deep learning, general knowledge, health, or finance.</p>
                             <div class="prompt-chips">
                                 <button type="button" class="chip" onclick="usePrompt('Explain Deep Learning and Neural Networks in simple words with an example')">
-                                    <span class="chip-title">🧠 Deep Learning</span>
-                                    <span class="chip-desc">Understand neural networks simply</span>
+                                    <span class="chip-title">{{ icon('brain') }} Deep Learning</span>
+                                    <span class="chip-desc">Explore neural networks</span>
                                 </button>
                                 <button type="button" class="chip" onclick="usePrompt('Explain Python decorators with a short real-world example')">
-                                    <span class="chip-title">🐍 Python Programming</span>
+                                    <span class="chip-title">{{ icon('code-xml') }} Python Programming</span>
                                     <span class="chip-desc">Learn clean code & concepts</span>
                                 </button>
                                 <button type="button" class="chip" onclick="usePrompt('Act as a helpful health guide and share 5 daily habits for better immunity and energy')">
-                                    <span class="chip-title">🩺 Health & Wellness</span>
+                                    <span class="chip-title">{{ icon('heart-pulse') }} Health & Wellness</span>
                                     <span class="chip-desc">Daily tips & medical awareness</span>
                                 </button>
                                 <button type="button" class="chip" onclick="usePrompt('Act as a CA and explain income tax saving basics and smart budgeting for beginners')">
-                                    <span class="chip-title">💼 CA & Finance</span>
+                                    <span class="chip-title">{{ icon('briefcase-business') }} CA & Finance</span>
                                     <span class="chip-desc">Tax saving & smart budgeting</span>
                                 </button>
                             </div>
@@ -128,13 +137,13 @@
                 <footer class="composer-wrap">
                     <form id="sendForm" class="composer-shell" action="/chats/{{ active_chat.id }}/send" method="post" enctype="multipart/form-data">
                         <div class="mode-switch">
-                            <label class="mode-tab"><input type="radio" name="mode" value="chat" {% if not documents %}checked{% endif %} onchange="updatePlaceholder('chat')"><span>Chat</span></label>
-                            <label class="mode-tab"><input type="radio" name="mode" value="rag" {% if documents %}checked{% endif %} onchange="updatePlaceholder('rag')"><span id="ragLabel">RAG{% if documents %} ({{ documents|length }}){% endif %}</span></label>
-                            <label class="mode-tab"><input type="radio" name="mode" value="agent" onchange="updatePlaceholder('agent')"><span>Agent</span></label>
-                            <label class="mode-tab"><input type="radio" name="mode" value="image" onchange="updatePlaceholder('image')"><span>Image</span></label>
+                            <label class="mode-tab"><input type="radio" name="mode" value="chat" {% if not documents %}checked{% endif %} onchange="updatePlaceholder('chat')"><span>{{ icon('messages-square') }} Chat</span></label>
+                            <label class="mode-tab"><input type="radio" name="mode" value="rag" {% if documents %}checked{% endif %} onchange="updatePlaceholder('rag')"><span>{{ icon('files') }} <b id="ragLabel">RAG{% if documents %} ({{ documents|length }}){% endif %}</b></span></label>
+                            <label class="mode-tab"><input type="radio" name="mode" value="agent" onchange="updatePlaceholder('agent')"><span>{{ icon('bot') }} Agent</span></label>
+                            <label class="mode-tab"><input type="radio" name="mode" value="image" onchange="updatePlaceholder('image')"><span>{{ icon('image') }} Image</span></label>
                             <span id="attachedFileBadge" class="attached-badge hidden">
                                 <span id="attachedFileName"></span>
-                                <button type="button" class="btn-clear-file" onclick="clearAttachedFile()" title="Remove file">&times;</button>
+                                <button type="button" class="btn-clear-file" onclick="clearAttachedFile()" title="Remove file">{{ icon('x') }}</button>
                             </span>
                         </div>
                         <div id="imageOptions" hidden>
@@ -151,23 +160,23 @@
                         </details>
                         <div class="composer-pill">
                             <label class="btn-attach" title="Attach PDF / TXT / MD">
-                                +
-                                <input id="fileInput" type="file" name="file" multiple accept=".pdf,.txt,.md" onchange="onAttachFile(this)">
+                                {{ icon('paperclip') }}
+                                <input aria-label="Attach documents" id="fileInput" type="file" name="file" multiple accept=".pdf,.txt,.md" onchange="onAttachFile(this)">
                             </label>
                             <textarea id="promptInput" name="content" rows="1" placeholder="Ask DocuMind anything..." required></textarea>
-                            <button type="button" class="btn-send" id="sendBtn" onclick="submitChat(event)" title="Send">↑</button>
+                            <button type="button" class="btn-send" id="sendBtn" onclick="submitChat(event)" title="Send" aria-label="Send message">{{ icon('arrow-up') }}</button>
                         </div>
                     </form>
                 </footer>
             {% else %}
                 <header class="topbar">
                     <div class="topbar-title">
-                        <button type="button" class="btn-menu" onclick="toggleSidebar(true)" title="Open chats">☰</button>
+                        <button type="button" class="btn-menu" onclick="toggleSidebar(true)" title="Open chats">{{ icon('panel-left') }}</button>
                         <h2>DocuMind Ops</h2>
                     </div>
                 </header>
                 <div class="welcome-stage">
-                    <div class="welcome-orb"></div>
+                    <img class="welcome-mark" src="/static/mark.svg" alt="" width="72" height="72">
                     <h3>Welcome to DocuMind Ops</h3>
                     <p class="welcome-sub">Click <strong>+ New Chat</strong> to start a conversation.</p>
                 </div>
@@ -175,6 +184,8 @@
         </main>
     </div>
 
+    <template id="downloadIcon">{{ icon('download') }}</template>
+    <template id="refreshIcon">{{ icon('refresh-cw') }}</template>
     <script src="/static/images.js"></script>
     <script>
         // Render Markdown + add Copy buttons to code blocks
@@ -185,7 +196,7 @@
                 const btn = document.createElement('button');
                 btn.type = 'button';
                 btn.className = 'copy-code-btn';
-                btn.textContent = 'Copy code';
+                btn.innerHTML = '{{ icon("copy") }} Copy code';
                 btn.onclick = () => {
                     navigator.clipboard.writeText(pre.innerText);
                     showToast('Code copied to clipboard');
@@ -305,7 +316,7 @@
                 userBubble = document.createElement('article');
                 userBubble.className = 'card-msg user';
                 userBubble.innerHTML = `
-                    <div class="card-avatar">YOU</div>
+                    <div class="card-avatar">{{ icon('user-round') }}</div>
                     <div class="card-body">
                         <div class="card-meta"><span>You</span></div>
                         <div class="markdown-body"></div>
@@ -317,7 +328,7 @@
             }
 
             const btn = document.getElementById('sendBtn');
-            if (btn) { btn.disabled = true; btn.textContent = '...'; }
+            if (btn) { btn.disabled = true; }
 
             try {
                 const res = await fetch(form.action, {
@@ -356,12 +367,12 @@
                     const aiBubble = document.createElement('article');
                     aiBubble.className = 'card-msg assistant';
                     aiBubble.innerHTML = `
-                        <div class="card-avatar">AI</div>
+                        <div class="card-avatar">{{ icon('sparkles') }}</div>
                         <div class="card-body">
                             <div class="card-meta">
                                 <span>DocuMind Ops</span>
                                 <div class="msg-actions">
-                                    <button type="button" class="btn-mini" onclick="copyText(this)">Copy</button>
+                                    <button type="button" class="btn-mini" onclick="copyText(this)">{{ icon('copy') }} Copy</button>
                                 </div>
                             </div>
                             <div class="markdown-body"></div>
@@ -384,7 +395,7 @@
                 if (!input.value) input.value = userText;
                 showToast('Network error. Please try again.');
             } finally {
-                if (btn) { btn.disabled = false; btn.textContent = '↑'; }
+                if (btn) { btn.disabled = false; }
             }
             return false;
         }
@@ -408,7 +419,7 @@
             const badge = document.getElementById('attachedFileBadge');
             const nameEl = document.getElementById('attachedFileName');
             if (fileInput.files && fileInput.files[0]) {
-                nameEl.textContent = fileInput.files.length > 1 ? fileInput.files.length + ' files' : '📎 ' + fileInput.files[0].name;
+                nameEl.textContent = fileInput.files.length > 1 ? fileInput.files.length + ' files' : fileInput.files[0].name;
                 badge.classList.remove('hidden');
                 const ragRadio = document.querySelector('input[name="mode"][value="rag"]');
                 if (ragRadio) ragRadio.checked = true;

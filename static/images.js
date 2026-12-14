@@ -6,10 +6,12 @@
     actions.className = 'image-actions';
     const download = document.createElement('a');
     download.textContent = 'Download JPG';
+    download.prepend(document.getElementById('downloadIcon').content.cloneNode(true));
     download.download = '';
     const regenerate = document.createElement('button');
     regenerate.type = 'button';
     regenerate.textContent = 'Regenerate';
+    regenerate.prepend(document.getElementById('refreshIcon').content.cloneNode(true));
     const status = document.createElement('span');
     status.setAttribute('role', 'status');
     const details = document.createElement('details');

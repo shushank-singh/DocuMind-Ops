@@ -1,0 +1,69 @@
+﻿/* Shared type, color, spacing and interaction tokens. */
+@font-face {
+    font-family: Inter;
+    src: url("fonts/inter.woff2") format("woff2");
+    font-weight: 100 900;
+    font-display: swap;
+}
+@font-face {
+    font-family: "JetBrains Mono";
+    src: url("fonts/jetbrains-mono.woff2") format("woff2");
+    font-weight: 100 800;
+    font-display: swap;
+}
+:root {
+    color-scheme: dark;
+    --bg-base: #0d0f14;
+    --bg-rail: #11141b;
+    --bg-card: #171a22;
+    --bg-elevated: #1c2029;
+    --border: #2a2e3a;
+    --text-main: #f1f3f5;
+    --text-muted: #a3aabb;
+    --accent: #8b7cff;
+    --accent-text: #b9afff;
+    --accent-fill: #6953de;
+    --accent-soft: rgb(139 124 255 / 13%);
+    --teal: #36d6bd;
+    --teal-soft: rgb(54 214 189 / 10%);
+    --danger: #ff8593;
+    --focus-ring: 0 0 0 3px rgb(139 124 255 / 20%);
+    --shadow: 0 8px 28px rgb(0 0 0 / 20%);
+    --radius: 10px;
+    --radius-card: 16px;
+    --space-1: 4px;
+    --space-2: 8px;
+    --space-3: 12px;
+    --space-4: 16px;
+    --font-ui: Inter, system-ui, sans-serif;
+    --font-code: "JetBrains Mono", Consolas, monospace;
+}
+body, button, input, textarea, select { font-family: var(--font-ui); }
+body { -webkit-font-smoothing: antialiased; }
+::selection { color: white; background: var(--accent-fill); }
+::placeholder { color: var(--text-muted); opacity: 1; }
+:focus-visible, .mode-tab input:focus-visible + span, .btn-attach:focus-within {
+    outline: 2px solid var(--accent-text);
+    outline-offset: 3px;
+}
+.icon {
+    width: 18px;
+    height: 18px;
+    flex: none;
+    vertical-align: middle;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    pointer-events: none;
+}
+:where(.btn-primary, .btn-ghost, .btn-mini, .btn-del, .mode-tab span, .image-actions a, .image-actions button) {
+    display: inline-flex;
+    justify-content: center;
+    align-items: center;
+    gap: var(--space-2);
+}
+:is(.btn-mini, .btn-del, .btn-clear-file) .icon { width: 14px; height: 14px; }
+:is(.mode-tab, .btn-ghost, .image-actions) .icon { width: 16px; height: 16px; }
+.btn-send .icon { width: 21px; height: 21px; stroke-width: 2.3; }
