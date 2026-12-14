@@ -1,7 +1,9 @@
 ﻿{% macro message(role, msg=none, latest=false) %}
 <article class="card-msg {{ role }}" {% if msg %}id="message-{{ msg.id }}"{% endif %} aria-label="{{ 'You' if role == 'user' else 'DocuMind' }}">
     {% if role == 'assistant' %}
-    <header class="message-author"><img src="/static/mark.svg" alt="" width="25" height="25">DocuMind <span>Ops</span></header>
+    <header class="message-author"><img src="/static/mark.svg" alt="" width="25" height="25">DocuMind <span>Ops</span>
+        <small class="mode-badge">{% if msg and msg.response_mode %}{{ response_modes[msg.response_mode.name] }}{% endif %}</small>
+    </header>
     {% endif %}
     <div class="markdown-body">{{ msg.content if msg else '' }}</div>
     {% if msg and msg.image %}

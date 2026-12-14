@@ -66,6 +66,13 @@ class Message(Base):
     conversation = relationship("Conversation", back_populates="messages")
     rag_turn = relationship("RagTurn", uselist=False, cascade="all, delete-orphan")
     image = relationship("GeneratedImage", uselist=False, cascade="all, delete-orphan")
+    response_mode = relationship("ResponseMode", uselist=False, cascade="all, delete-orphan", lazy="joined")
+
+
+class ResponseMode(Base):
+    __tablename__ = "response_modes"
+    message_id = Column(Integer, ForeignKey("messages.id"), primary_key=True)
+    name = Column(String(24), nullable=False)
 
 
 class GeneratedImage(Base):

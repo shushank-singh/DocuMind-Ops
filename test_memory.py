@@ -86,6 +86,26 @@ class MemoryTests(unittest.TestCase):
         self.send(self.b, "Which color?", mode="agent")
         self.assertEqual(len(self.context()), 1)
 
+    def test_response_mode_regeneration(self):
+        result = self.a.post("/chats/0/send", headers={"Accept": "application/json"},
+                             data={"content": "Explain Python", "response_mode": "learning"}).json()
+        self.assertEqual(result["response_mode"], "learning")
+        self.a.post(f"/chats/{result['chat_id']}/regenerate", follow_redirects=False)
+        self.assertEqual(self.model.call_args.kwargs["response_mode"], "learning")
+        self.assertIn('class="mode-badge">Learning', self.a.get("/").text)
+
+    def test_mode_cache_isolation(self):
+        def ask(mode):
+            return self.a.post("/api/ask", json={"question": "Explain Python", "response_mode": mode})
+        self.assertFalse(ask("coding").json()["cached"])
+        self.assertFalse(ask("learning").json()["cached"])
+        self.assertTrue(ask("coding").json()["cached"])
+        self.assertEqual(ask("invalid").status_code, 422)
+
+    def test_auto_document(self):
+        self.send(self.a, "Summarize my PDF")
+        self.model.assert_not_called()
+
     def test_api_cache(self):
         def ask(client, question="A", **options):
             return client.post("/api/ask", json={"question": question, **options}).json()["cached"]

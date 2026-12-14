@@ -8,11 +8,11 @@ from fastapi.responses import StreamingResponse
 from sqlalchemy.orm import Session
 from starlette.concurrency import run_in_threadpool
 
-from app.database import Conversation, Message, RequestLog
+from app.database import Conversation, Message, RequestLog, ResponseMode
 from app.llm_service import llm_service
 
 
-def save_reply(bind, sid, chat_id, question, result, start):
+def save_reply(bind, sid, chat_id, question, result, start, mode):
     # Streaming outlives the request dependency on some FastAPI versions.
     with Session(bind=bind) as db:
         chat = db.query(Conversation).filter_by(id=chat_id, session_id=sid).first()
@@ -22,14 +22,15 @@ def save_reply(bind, sid, chat_id, question, result, start):
             chat.title = question[:40]
         db.add_all([
             Message(conversation_id=chat_id, role="user", content=question),
-            Message(conversation_id=chat_id, role="assistant", content=result["reply"]),
-            RequestLog(mode="chat", prompt=question, input_tokens=result["input_tokens"],
+            Message(conversation_id=chat_id, role="assistant", content=result["reply"],
+                    response_mode=ResponseMode(name=mode)),
+            RequestLog(mode=mode, prompt=question, input_tokens=result["input_tokens"],
                        output_tokens=result["output_tokens"], cached=False,
                        latency_ms=round((time.perf_counter() - start) * 1000, 1)),
         ])
         title = chat.title
         db.commit()
-        return {"chat_id": chat_id, "title": title, "reply": result["reply"]}
+        return {"chat_id": chat_id, "title": title, "reply": result["reply"], "response_mode": mode}
 
 
 def stream_chat(bind, sid, chat_id, history, start, **options):
@@ -61,7 +62,8 @@ def stream_chat(bind, sid, chat_id, history, start, **options):
                 if "result" in event:
                     try:
                         data = await run_in_threadpool(save_reply, bind, sid, chat_id,
-                                                       history[-1]["content"], event["result"], start)
+                                                       history[-1]["content"], event["result"], start,
+                                                       options["response_mode"])
                         event = {"done": data}
                     except Exception:
                         event = {"error": "Could not save the reply. Refresh the chat and retry."}

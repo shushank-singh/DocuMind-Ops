@@ -9,7 +9,7 @@ class ResponseCache:
     def __init__(self, ttl_seconds: int = 300, capacity: int = 256):
         self.ttl_seconds = ttl_seconds
         self.capacity = capacity
-        self._store: dict[tuple[str, str, float, int], tuple[float, dict]] = {}
+        self._store: dict[tuple, tuple[float, dict]] = {}
         self._lock = Lock()
 
     def _expire(self):
@@ -20,13 +20,13 @@ class ResponseCache:
                 break
             del self._store[oldest]
 
-    def get(self, key: tuple[str, str, float, int]) -> dict | None:
+    def get(self, key: tuple) -> dict | None:
         with self._lock:
             self._expire()
             entry = self._store.get(key)
             return entry[1] if entry else None
 
-    def set(self, key: tuple[str, str, float, int], value: dict) -> None:
+    def set(self, key: tuple, value: dict) -> None:
         with self._lock:
             self._expire()
             self._store.pop(key, None)

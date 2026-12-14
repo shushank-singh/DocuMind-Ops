@@ -6,6 +6,7 @@ import urllib.error
 import urllib.request
 
 from app.calculator import direct_expression, is_word_problem, math_reply
+from app.response_modes import system_prompt
 
 
 def read_cloud_stream(response, emit, stopped):
@@ -122,12 +123,13 @@ class LLMService:
         max_new_tokens: int,
         math_plan: bool = False,
         stream=None,
+        response_mode="general",
     ) -> dict:
         """Call an OpenAI-compatible Cloud API (e.g. Groq) for sub-second inference."""
         model_id = self._resolve_cloud_model(api_key)
         params = {
             "model": model_id,
-            "messages": [{"role": "system", "content": MATH_PROMPT if math_plan else SYSTEM_PROMPT}, *history],
+            "messages": [{"role": "system", "content": MATH_PROMPT if math_plan else system_prompt(SYSTEM_PROMPT, response_mode)}, *history],
             "temperature": temperature,
             "top_p": top_p,
             "max_tokens": max_new_tokens,
@@ -169,9 +171,10 @@ class LLMService:
     def generate_reply(
         self, history: list[dict[str, str]], temperature: float = 0.7,
         top_p: float = 0.9, top_k: int = 50, max_new_tokens: int = 1024,
-        *, allow_math: bool = True,
+        *, allow_math: bool = True, response_mode="general",
     ) -> dict:
-        options = dict(temperature=temperature, top_p=top_p, top_k=top_k, max_new_tokens=max_new_tokens)
+        options = dict(temperature=temperature, top_p=top_p, top_k=top_k, max_new_tokens=max_new_tokens,
+                       response_mode=response_mode)
         if not allow_math:
             return self._generate(history, **options)
         question = history[-1]["content"] if history and history[-1]["role"] == "user" else ""
@@ -215,6 +218,7 @@ class LLMService:
         max_new_tokens: int = 1024,
         math_plan: bool = False,
         stream=None,
+        response_mode="general",
     ) -> dict:
         """Generate an assistant reply via Cloud API (if key set) or local Transformer."""
         api_key = os.getenv("GROQ_API_KEY", "").strip() or os.getenv("OPENAI_API_KEY", "").strip()
@@ -223,11 +227,11 @@ class LLMService:
                 api_key = api_key.removeprefix("GROQ_API_KEY=").strip().strip("\"'").removeprefix("Bearer ").strip()
                 if not api_key.startswith("gsk_") or any(c.isspace() for c in api_key):
                     raise ValueError("Check GROQ_API_KEY. Enter only the Groq key without quotes or spaces.")
-            return self._generate_cloud(api_key, history, temperature, top_p, max_new_tokens, math_plan, stream)
+            return self._generate_cloud(api_key, history, temperature, top_p, max_new_tokens, math_plan, stream, response_mode)
 
         self.load()
 
-        messages = [{"role": "system", "content": MATH_PROMPT if math_plan else SYSTEM_PROMPT}, *history]
+        messages = [{"role": "system", "content": MATH_PROMPT if math_plan else system_prompt(SYSTEM_PROMPT, response_mode)}, *history]
         prompt_text = self.tokenizer.apply_chat_template(
             messages, tokenize=False, add_generation_prompt=True
         )

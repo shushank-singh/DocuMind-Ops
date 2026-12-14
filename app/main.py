@@ -13,9 +13,9 @@ from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.agent_service import run_agent
-from app.calculator import direct_expression, is_word_problem
+from app.response_modes import MODES, asks_about_documents, choose_mode, use_calculator
 from app.chat_stream import stream_chat
-from app.database import ChatPin, Conversation, Document, GeneratedImage, Message, RagTurn, RequestLog, get_db, init_db
+from app.database import ChatPin, Conversation, Document, GeneratedImage, Message, RagTurn, RequestLog, ResponseMode, get_db, init_db
 from app.document_answers import answer_documents
 from app.image_service import STYLES, SIZES, ImageUnavailable, generate_image, is_image_request, render_image
 from app.llm_service import llm_service
@@ -111,6 +111,7 @@ def home(request: Request, chat_id: int | None = None, db: Session = Depends(get
             "messages": messages,
             "documents": rag_service.filenames(db, active_chat.id),
             "image_styles": STYLES,
+            "response_modes": MODES,
             "image_ratios": SIZES,
         },
     )
@@ -256,14 +257,17 @@ def regenerate_last(
     if messages:
         history = build_history(messages[:-1])
         options = dict(temperature=temperature, top_p=top_p, max_new_tokens=max_new_tokens)
+        saved_mode = previous.response_mode.name if previous and previous.response_mode else None
         if messages[-1].rag_turn:
             result = answer_documents(rag_service, db, chat_id, messages[-1].content, history, **options)
         else:
             history.append({"role": "user", "content": messages[-1].content})
-            result = llm_service.generate_reply(history=history, **options)
+            result = llm_service.generate_reply(history=history, response_mode=saved_mode or "general",
+                                                allow_math=use_calculator(messages[-1].content, saved_mode or "general"), **options)
         if previous is not None:
             db.delete(previous)
-        db.add(Message(conversation_id=chat_id, role="assistant", content=result["reply"]))
+        db.add(Message(conversation_id=chat_id, role="assistant", content=result["reply"],
+                       response_mode=ResponseMode(name=saved_mode) if saved_mode else None))
         db.commit()
 
     return RedirectResponse(url=f"/?chat_id={chat_id}", status_code=303)
@@ -301,6 +305,7 @@ def send_message(
     top_p: float = Form(0.9),
     max_new_tokens: int = Form(1024),
     mode: str = Form("chat"),
+    response_mode: str = Form("auto"),
     image_style: str = Form("Auto"),
     image_ratio: str = Form("1:1"),
     use_rag: bool = Form(False),
@@ -314,6 +319,8 @@ def send_message(
 
     sid, is_new = get_session_id(request)
     wants_json = "application/json" in request.headers.get("accept", "")
+    if response_mode != "auto" and response_mode not in MODES:
+        raise HTTPException(422, "Unknown response mode.")
     chat = db.query(Conversation).filter(Conversation.id == chat_id, Conversation.session_id == sid).first()
     if not chat:
         chat = Conversation(session_id=sid, title="New Chat")
@@ -344,12 +351,15 @@ def send_message(
 
     use_agent = not attached and (use_agent or mode == "agent")
     use_rag = use_rag or (mode == "rag")
+    if mode == "chat" and response_mode == "auto" and asks_about_documents(clean_text):
+        use_rag = True
     resolved_mode = "agent" if use_agent else ("rag" if use_rag else "chat")
-    wants_image = not use_rag and (mode == "image" or is_image_request(clean_text))
+    wants_image = not use_rag and (mode == "image" or (response_mode == "auto" and is_image_request(clean_text)))
     start_time = time.perf_counter()
     # A repeated prompt can have new history, new documents or tool side effects.
     history = build_history(past_messages)
     image = None
+    selected = None
     try:
         if wants_image:
             resolved_mode = "image"
@@ -367,11 +377,15 @@ def send_message(
             )
         else:
             history.append({"role": "user", "content": clean_text})
+            previous = past_messages[-1].response_mode if past_messages else None
+            selected = choose_mode(clean_text, response_mode, previous.name if previous else None)
+            resolved_mode = selected
+            calculate = use_calculator(clean_text, selected)
             if ("application/x-ndjson" in request.headers.get("accept", "")
-                    and not direct_expression(clean_text) and not is_word_problem(clean_text)):
+                    and not calculate):
                 bind = db.get_bind()
                 db.rollback()  # Release the database while the model is writing.
-                response = stream_chat(bind, sid, chat_id, history, start_time,
+                response = stream_chat(bind, sid, chat_id, history, start_time, response_mode=selected,
                                        temperature=temperature, top_p=top_p, max_new_tokens=max_new_tokens)
                 if is_new:
                     response.set_cookie(SESSION_COOKIE, sid, httponly=True, max_age=2592000, samesite="lax")
@@ -379,6 +393,7 @@ def send_message(
 
             result = llm_service.generate_reply(
                 history=history,
+                response_mode=selected, allow_math=calculate,
                 temperature=temperature,
                 top_p=top_p,
                 max_new_tokens=max_new_tokens,
@@ -401,6 +416,7 @@ def send_message(
         role="assistant",
         content=final_reply,
         image=image,
+        response_mode=ResponseMode(name=selected) if selected else None,
     )
     log_entry = RequestLog(
         mode=resolved_mode,
@@ -416,6 +432,7 @@ def send_message(
 
     if wants_json:
         resp = JSONResponse({"reply": final_reply, "title": chat.title, "chat_id": chat.id,
+                             "response_mode": selected,
                              "image": {"id": image.message_id, "url": image.url,
                                        "prompt": image.prompt} if image else None,
                              "sources": result.get("sources", []),
@@ -429,6 +446,7 @@ def send_message(
 
 class AskRequest(BaseModel):
     question: str
+    response_mode: str = "auto"
     image_style: str = "Auto"
     image_ratio: str = "1:1"
     temperature: float = 0.7
@@ -458,25 +476,29 @@ def api_ask(request: Request, body: AskRequest):
     clean_q = body.question.strip()
     if not clean_q:
         raise HTTPException(status_code=400, detail="Question cannot be empty.")
-    if is_image_request(clean_q):
+    if body.response_mode != "auto" and body.response_mode not in MODES:
+        raise HTTPException(422, "Unknown response mode.")
+    if body.response_mode == "auto" and is_image_request(clean_q):
         image = request_image(clean_q, body.image_style, body.image_ratio)
         encoded = base64.b64encode(image.content).decode("ascii")
         reply = f"![Generated image](data:image/jpeg;base64,{encoded})"
         return {"answer": reply, "reply": reply, "cached": False}
 
     sid, is_new = get_session_id(request)
-    key = (sid, clean_q, body.temperature, body.max_new_tokens)
+    selected = choose_mode(clean_q, body.response_mode)
+    key = (sid, clean_q, body.temperature, body.max_new_tokens, selected)
     cached = response_cache.get(key)
     if cached is not None:
-        return JSONResponse({"answer": cached["reply"], "reply": cached["reply"], "cached": True})
+        return JSONResponse({"answer": cached["reply"], "reply": cached["reply"], "cached": True, "response_mode": selected})
 
     result = llm_service.generate_reply(
         history=[{"role": "user", "content": clean_q}],
+        response_mode=selected, allow_math=use_calculator(clean_q, selected),
         temperature=body.temperature,
         max_new_tokens=body.max_new_tokens,
     )
     response_cache.set(key, result)
-    response = JSONResponse({"answer": result["reply"], "reply": result["reply"], "cached": False})
+    response = JSONResponse({"answer": result["reply"], "reply": result["reply"], "cached": False, "response_mode": selected})
     if is_new:
         response.set_cookie(SESSION_COOKIE, sid, httponly=True, samesite="lax")
     return response

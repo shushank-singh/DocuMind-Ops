@@ -50,9 +50,11 @@ class StreamingTests(unittest.TestCase):
                 patch("urllib.request.urlopen", return_value=provider) as call:
             response = self.ask()
         self.assertTrue(json.loads(call.call_args.args[0].data)["stream"])
+        self.assertIn("Teach the idea", json.loads(call.call_args.args[0].data)["messages"][0]["content"])
         records = [json.loads(line) for line in response.text.splitlines()]
         self.assertEqual([r["delta"] for r in records[:-1]], chunks)
         self.assertEqual(records[-1]["done"]["reply"], "".join(chunks))
+        self.assertEqual(records[-1]["done"]["response_mode"], "learning")
         self.assertIn("Light", self.client.get("/").text)
         with self.session() as db:
             self.assertEqual(db.query(Message).count(), 2)

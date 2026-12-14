@@ -52,6 +52,28 @@
 }
 .message-author img { margin-right: 9px; }
 .message-author span { color: var(--accent-text); margin-left: 4px; }
+#responseMode {
+    padding: 6px 9px;
+    color: var(--accent-text);
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    font-size: .8rem;
+    cursor: pointer;
+}
+.mode-badge:empty { display: none; }
+.mode-badge {
+    background: var(--bg-elevated);
+    padding: 3px 9px;
+    margin-left: 10px;
+    border-radius: 20px;
+    font-size: .72rem;
+    font-weight: 500;
+    letter-spacing: normal;
+}
+@media (max-width: 500px) {
+    #responsePicker { width: 100%; text-align: center; }
+}
 .msg-actions { display: flex; align-items: center; gap: 3px; margin-top: 6px; }
 .user .msg-actions { justify-content: flex-end; }
 .message-action {
