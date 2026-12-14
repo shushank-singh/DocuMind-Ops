@@ -1,6 +1,6 @@
 import os
 from datetime import datetime, timezone
-from sqlalchemy import Boolean, Column, DateTime, Float, ForeignKey, Integer, String, Text, create_engine, text
+from sqlalchemy import Boolean, Column, DateTime, Float, ForeignKey, Integer, LargeBinary, String, Text, UniqueConstraint, create_engine, text
 from sqlalchemy.orm import declarative_base, relationship, sessionmaker
 
 DATABASE_URL = os.getenv("DATABASE_URL", "sqlite:///./documind.db")
@@ -22,6 +22,30 @@ class Conversation(Base):
     created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
 
     messages = relationship("Message", back_populates="conversation", cascade="all, delete-orphan")
+    documents = relationship("Document", cascade="all, delete-orphan")
+
+
+class Document(Base):
+    __tablename__ = "documents"
+    __table_args__ = (UniqueConstraint("conversation_id", "digest"),)
+
+    id = Column(Integer, primary_key=True)
+    conversation_id = Column(Integer, ForeignKey("conversations.id"), index=True, nullable=False)
+    filename = Column(String(255), nullable=False)
+    digest = Column(String(64), nullable=False)
+    embedding_model = Column(String(128))
+    chunks = relationship("DocumentChunk", cascade="all, delete-orphan")
+
+
+class DocumentChunk(Base):
+    __tablename__ = "document_chunks"
+
+    id = Column(Integer, primary_key=True)
+    document_id = Column(Integer, ForeignKey("documents.id"), index=True, nullable=False)
+    page = Column(Integer)
+    position = Column(Integer, nullable=False)
+    content = Column(Text, nullable=False)
+    vector = Column(LargeBinary)
 
 
 class Message(Base):
@@ -34,6 +58,13 @@ class Message(Base):
     created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
 
     conversation = relationship("Conversation", back_populates="messages")
+    rag_turn = relationship("RagTurn", uselist=False, cascade="all, delete-orphan")
+
+
+class RagTurn(Base):
+    """Mark document questions so regeneration retrieves evidence again."""
+    __tablename__ = "rag_turns"
+    message_id = Column(Integer, ForeignKey("messages.id"), primary_key=True)
 
 
 class RequestLog(Base):

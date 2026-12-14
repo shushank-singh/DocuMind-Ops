@@ -5,3 +5,4 @@ sqlalchemy>=2.0.35
 python-multipart>=0.0.12
 pypdf>=5.0.0
 numpy>=1.26.0
+fastembed>=0.5,<1

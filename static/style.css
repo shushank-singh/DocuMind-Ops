@@ -672,6 +672,13 @@ body {
 }
 
 /* Composer - Gemini / ChatGPT clean pill style */
+#documentList {
+    font-size: 0.85rem;
+    overflow-wrap: anywhere;
+    padding: 0 0.6rem;
+}
+#documentList summary { cursor: pointer; }
+#documentList ul { max-height: 6rem; overflow: auto; padding-left: 1.25rem; }
 .composer-wrap {
     padding: 10px 14% 24px;
 }

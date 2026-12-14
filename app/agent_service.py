@@ -6,6 +6,7 @@ from sqlalchemy.orm import Session
 from app.calculator import calculate, direct_expression, is_word_problem, math_reply
 
 from app.database import Conversation, Message
+from app.document_answers import answer_documents
 from app.llm_service import llm_service
 from app.rag_service import rag_service
 
@@ -23,7 +24,7 @@ Otherwise, reply directly to the user."""
 def run_tool(tool_name: str, arg: str, db: Session, chat: Conversation) -> str:
     """Execute a registered agent tool and return its string observation."""
     if tool_name == "search_docs":
-        hits = rag_service.search(arg, chat_id=chat.id, top_k=3)
+        hits = rag_service.search(db, chat.id, arg, top_k=3)
         if not hits:
             return "No matching documents found."
         return "\n".join(f"[{h['source']}] {h['text']}" for h in hits)
@@ -61,6 +62,9 @@ def run_tool(tool_name: str, arg: str, db: Session, chat: Conversation) -> str:
 def run_agent(user_query: str, db: Session, *, chat: Conversation, history: list[dict],
               temperature: float = 0.2, max_new_tokens: int = 150) -> dict:
     """Run a 2-step Think -> Tool -> Observe -> Answer workflow."""
+    if re.search(r"\b(uploaded|attached|(?:my|the|these|both) (?:documents?|pdfs?|files?))\b", user_query, re.I):
+        return answer_documents(rag_service, db, chat.id, user_query, history,
+                                temperature=temperature, max_new_tokens=max_new_tokens)
     if direct_expression(user_query) or is_word_problem(user_query):
         return llm_service.generate_reply(
             [*history, {"role": "user", "content": user_query}],
@@ -83,6 +87,12 @@ def run_agent(user_query: str, db: Session, *, chat: Conversation, history: list
             tool_name = action.get("tool")
             arg = str(action.get("arg", ""))
             if tool_name in {"search_docs", "query_chat_stats", "calculate", "create_ticket", "generate_image"}:
+                if tool_name == "search_docs":
+                    result = answer_documents(rag_service, db, chat.id, user_query, history,
+                                              temperature=temperature, max_new_tokens=max_new_tokens)
+                    for key in ("input_tokens", "output_tokens"):
+                        result[key] += plan[key]
+                    return result
                 if tool_name == "calculate":
                     try:
                         plan["reply"] = math_reply(arg, user_query)

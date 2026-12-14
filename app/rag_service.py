@@ -1,126 +1,195 @@
+﻿"""Persistent per-conversation retrieval with lexical and semantic ranking."""
+import hashlib
 import io
+import logging
+import math
+import os
 import re
+import threading
+from collections import Counter
+
+import numpy as np
 from pypdf import PdfReader
+from sqlalchemy.orm import Session
 
-try:
-    import faiss
-    import numpy as np
-    from sentence_transformers import SentenceTransformer
+from app.database import Document, DocumentChunk
 
-    HAS_VECTOR_RAG = True
-except ImportError:
-    HAS_VECTOR_RAG = False
-
-EMBEDDING_MODEL_NAME = "all-MiniLM-L6-v2"
+MAX_BYTES = 10 * 1024 * 1024
+MAX_CHUNKS = 500
+STOP = set("a an the is are was were can could do does did of to for with how what when where who why "
+           "which in on at by i me tell please from my this that it and or file files document documents "
+           "uploaded attached according based about give show".split())
 
 
-def extract_text(filename: str, raw_bytes: bytes) -> str:
-    """Extract plain text from .pdf, .txt, or .md files."""
-    if filename.lower().endswith(".pdf"):
-        reader = PdfReader(io.BytesIO(raw_bytes))
-        pages = [page.extract_text() or "" for page in reader.pages]
-        return "\n".join(pages)
-    return raw_bytes.decode("utf-8", errors="ignore")
+def terms(text):
+    return [w for w in re.findall(r"\w+", text.casefold()) if w not in STOP]
 
 
-def chunk_text(text: str, chunk_size: int = 400, overlap: int = 80) -> list[str]:
-    """Split text into overlapping character chunks."""
-    clean = " ".join(text.split())
-    if not clean:
-        return []
-    chunks = []
+def chunk_text(text: str, chunk_size=850, overlap=120):
+    """Prefer complete sentences, then word boundaries, with bounded overlap."""
+    if not 0 <= overlap < chunk_size:
+        raise ValueError("Invalid chunk size or overlap.")
+    text = " ".join(text.split())
     start = 0
-    while start < len(clean):
-        end = start + chunk_size
-        chunks.append(clean[start:end])
-        start += chunk_size - overlap
-    return chunks
+    while start < len(text):
+        end = min(start + chunk_size, len(text))
+        if end < len(text):
+            floor = start + max(chunk_size // 2, overlap + 1)
+            boundary = max(text.rfind(x, floor, end) for x in (". ", "! ", "? "))
+            if boundary < 0:
+                boundary = text.rfind(" ", floor, end)
+            if boundary >= floor:
+                end = boundary + 1
+        yield text[start:end].strip()
+        if end == len(text):
+            break
+        start = max(start + 1, end - overlap)
+        if overlap and text[start - 1] != " ":
+            space = text.find(" ", start, end)
+            if space >= 0:
+                start = space + 1
+
+
+def pages(name, raw):
+    if name.lower().endswith(".pdf"):
+        try:
+            reader = PdfReader(io.BytesIO(raw))
+            if reader.is_encrypted:
+                raise ValueError("Encrypted PDF")
+            for number, page in enumerate(reader.pages, 1):
+                yield number, page.extract_text() or ""
+        except Exception as exc:
+            raise ValueError("Unable to read PDF. Use an unencrypted, text-based PDF.") from exc
+    elif name.lower().endswith((".md", ".txt")):
+        try:
+            yield None, raw.decode("utf-8-sig")
+        except UnicodeDecodeError as exc:
+            raise ValueError("Save text documents as UTF-8.") from exc
+    else:
+        raise ValueError("Upload a PDF, TXT or Markdown document.")
 
 
 class RAGService:
-    """Manages per-chat document chunking, FAISS vector search, and keyword fallback."""
-
-    def __init__(self, model_name: str = EMBEDDING_MODEL_NAME):
-        self.model_name = model_name
+    def __init__(self, semantic=True):
+        self.semantic = semantic and os.getenv("RAG_EMBEDDINGS", "1") != "0"
         self.embedder = None
-        self.dim: int = 384
-        self.indexes: dict[int, object] = {}
-        self.chunks_by_chat: dict[int, list[dict]] = {}
+        self.model = None
+        self.lock = threading.Lock()
 
-    def load(self) -> None:
-        """Lazy-load the embedding model if vector RAG is installed."""
-        if not HAS_VECTOR_RAG or self.embedder is not None:
-            return
-        self.embedder = SentenceTransformer(self.model_name)
-        self.dim = self.embedder.get_sentence_embedding_dimension()
+    def encode(self, texts):
+        if not self.semantic:
+            return None
+        with self.lock:
+            try:
+                if self.embedder is None:
+                    try:
+                        from sentence_transformers import SentenceTransformer
+                    except ImportError:
+                        from fastembed import TextEmbedding
+                        self.model = "BAAI/bge-small-en-v1.5"
+                        self.embedder = TextEmbedding(model_name=self.model, threads=2)
+                    else:
+                        self.model = "sentence-transformers/all-MiniLM-L6-v2"
+                        self.embedder = SentenceTransformer(self.model)
+                if hasattr(self.embedder, "encode"):
+                    vectors = self.embedder.encode(texts, show_progress_bar=False)
+                else:
+                    vectors = list(self.embedder.embed(texts, batch_size=16))
+                vectors = np.asarray(vectors, dtype="<f4")
+                return vectors / np.maximum(np.linalg.norm(vectors, axis=1, keepdims=True), 1e-9)
+            except Exception as error:
+                logging.warning("Using keyword retrieval: embedding backend unavailable (%s)", type(error).__name__)
+                self.semantic = False
+                return None
 
-    def _get_index(self, chat_id: int):
-        if chat_id not in self.indexes:
-            self.indexes[chat_id] = faiss.IndexFlatIP(self.dim) if HAS_VECTOR_RAG else None
-            self.chunks_by_chat[chat_id] = []
-        return self.indexes[chat_id]
+    def filenames(self, db, chat_id):
+        rows = db.query(Document.filename).filter_by(conversation_id=chat_id).order_by(Document.id)
+        return [name for name, in rows]
 
-    def clear_chat(self, chat_id: int) -> None:
-        self.indexes.pop(chat_id, None)
-        self.chunks_by_chat.pop(chat_id, None)
+    def overview(self, db, chat_id, top_k=8):
+        """Sample across each file instead of ranking pages against the word 'summary'."""
+        rows = (db.query(DocumentChunk, Document.filename).join(Document)
+                .filter(Document.conversation_id == chat_id)
+                .order_by(Document.id, DocumentChunk.position).all())
+        groups = {}
+        for chunk, name in rows:
+            groups.setdefault(name, []).append(chunk)
+        passages = []
+        for index, (name, chunks) in enumerate(groups.items()):
+            count = min(len(chunks), top_k // len(groups) + int(index < top_k % len(groups)))
+            for section in np.array_split(np.arange(len(chunks)), count) if count else []:
+                # Prefer substantive text over page headers and isolated page numbers.
+                chunk = max((chunks[i] for i in section), key=lambda c: min(350, len(c.content)))
+                passages.append(dict(source=name, page=chunk.page, chunk_id=chunk.position,
+                                     text=chunk.content))
+        return passages
 
-    def chunk_count(self, chat_id: int | None = None) -> int:
-        if chat_id is None:
-            return sum(len(c) for c in self.chunks_by_chat.values())
-        return len(self.chunks_by_chat.get(chat_id, []))
-
-    def add_document(self, filename: str, raw_bytes: bytes, chat_id: int = 0) -> int:
-        """Parse, chunk, and index a document into a specific chat."""
-        self.load()
-        text = extract_text(filename, raw_bytes)
-        text_chunks = chunk_text(text)
-        if not text_chunks:
+    def add_document(self, db: Session, chat_id: int, filename: str, raw: bytes):
+        if len(raw) > MAX_BYTES:
+            raise ValueError("Each document must be 10 MB or smaller.")
+        name = filename.replace("\\", "/").split("/")[-1][-255:]
+        digest = hashlib.sha256(raw).hexdigest()
+        existing = db.query(Document).filter_by(conversation_id=chat_id)
+        if existing.filter_by(digest=digest).first():
             return 0
+        if existing.filter_by(filename=name).first():
+            raise ValueError("A different document already has this name. Rename the new file.")
+        document = Document(conversation_id=chat_id, filename=name, digest=digest)
+        for number, text in pages(name, raw):
+            for chunk in chunk_text(text.replace("\x00", "")):
+                if len(document.chunks) >= MAX_CHUNKS:
+                    raise ValueError("Document too long. Split it into smaller files.")
+                document.chunks.append(DocumentChunk(
+                    page=number, position=len(document.chunks) + 1, content=chunk,
+                ))
+        if not document.chunks:
+            raise ValueError("No readable text found. Scanned PDFs need OCR before upload.")
+        vectors = self.encode([c.content for c in document.chunks])
+        if vectors is not None:
+            document.embedding_model = self.model
+            for chunk, vector in zip(document.chunks, vectors):
+                chunk.vector = vector.tobytes()
+        db.add(document)
+        db.flush()
+        return len(document.chunks)
 
-        index = self._get_index(chat_id)
-        if HAS_VECTOR_RAG and index is not None:
-            embeddings = self.embedder.encode(text_chunks, normalize_embeddings=True)
-            index.add(np.array(embeddings, dtype="float32"))
-
-        for idx, chunk in enumerate(text_chunks):
-            self.chunks_by_chat[chat_id].append(
-                {"source": filename, "chunk_id": idx, "text": chunk}
-            )
-        return len(text_chunks)
-
-    def search(self, query: str, chat_id: int = 0, top_k: int = 3) -> list[dict]:
-        """Return the top-k most relevant chunks (FAISS vector search or keyword fallback)."""
-        chat_chunks = self.chunks_by_chat.get(chat_id, [])
-        if not chat_chunks:
+    def search(self, db: Session, chat_id: int, query: str, top_k=6):
+        rows = (db.query(DocumentChunk, Document).join(Document)
+                .filter(Document.conversation_id == chat_id)
+                .order_by(Document.id, DocumentChunk.position).all())
+        if not rows or top_k <= 0:
             return []
-
-        index = self.indexes.get(chat_id)
-        if HAS_VECTOR_RAG and index is not None and index.ntotal > 0:
-            self.load()
-            q_emb = self.embedder.encode([query], normalize_embeddings=True)
-            scores, indices = index.search(
-                np.array(q_emb, dtype="float32"), min(top_k, index.ntotal)
+        words = set(terms(query))
+        overview = bool(re.search(r"\b(summari[sz]e|summary|overview|compare|differences?|both|each)\b", query, re.I))
+        counts = [Counter(terms(c.content)) for c, _ in rows]
+        frequency = Counter(w for count in counts for w in count)
+        avg = max(1, sum(sum(c.values()) for c in counts) / len(rows))
+        query_vec = self.encode([query]) if any(c.vector for c, _ in rows) else None
+        candidates = []
+        for (chunk, doc), count in zip(rows, counts):
+            # BM25 length normalization prevents long passages dominating short answers.
+            norm = 1.2 * (0.25 + 0.75 * sum(count.values()) / avg)
+            lexical = sum(
+                math.log(1 + (len(rows) - frequency[w] + 0.5) / (frequency[w] + 0.5))
+                * count[w] * 2.2 / (count[w] + norm) for w in words if w in count
             )
-            results = []
-            for score, idx in zip(scores[0], indices[0]):
-                if idx != -1:
-                    item = chat_chunks[idx].copy()
-                    item["score"] = round(float(score), 3)
-                    results.append(item)
-            return results
-
-        # Lightweight keyword overlap fallback for cloud tiers without torch/faiss
-        q_words = set(re.findall(r"\w+", query.lower()))
-        scored = []
-        for chunk in chat_chunks:
-            c_words = set(re.findall(r"\w+", chunk["text"].lower()))
-            overlap = len(q_words & c_words)
-            score = round(overlap / max(len(q_words), 1), 3)
-            item = chunk.copy()
-            item["score"] = score
-            scored.append(item)
-        scored.sort(key=lambda x: x["score"], reverse=True)
-        return scored[:top_k]
+            similarity = 0.0
+            if query_vec is not None and chunk.vector and doc.embedding_model == self.model:
+                similarity = float(query_vec[0] @ np.frombuffer(chunk.vector, dtype="<f4"))
+            named = doc.filename.casefold() in query.casefold()
+            if not (overview or named or lexical or similarity >= 0.38):
+                continue
+            score = lexical / (1 + lexical) + max(0, similarity) + int(named)
+            candidates.append(dict(source=doc.filename, page=chunk.page, chunk_id=chunk.position,
+                                   text=chunk.content, score=round(score, 4)))
+        candidates.sort(key=lambda item: -item["score"])
+        if overview:
+            # Give each file a place before filling remaining slots by score.
+            first = {}
+            for item in candidates:
+                first.setdefault(item["source"], item)
+            candidates = list(first.values()) + [c for c in candidates if first[c["source"]] is not c]
+        return candidates[:top_k]
 
 
 rag_service = RAGService()

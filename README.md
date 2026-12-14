@@ -1,6 +1,6 @@
 # DocuMind Ops
 
-An end-to-end **Enterprise AI Knowledge, Agent & LLMOps Platform** built with **FastAPI**, **Flask**, **SQLite/SQLAlchemy**, **Hugging Face Transformers**, **FAISS**, **PEFT/LoRA**, **Java**, and **Docker**.
+An end-to-end **Enterprise AI Knowledge, Agent & LLMOps Platform** built with **FastAPI**, **Flask**, **SQLite/SQLAlchemy**, **Hugging Face Transformers**, **NumPy**, **PEFT/LoRA**, **Java**, and **Docker**.
 
 ## Architecture & Features
 
@@ -8,8 +8,12 @@ An end-to-end **Enterprise AI Knowledge, Agent & LLMOps Platform** built with **
   - FastAPI async web app with Jinja2 templates and SQLite persistence (`Conversation`, `Message`, `RequestLog`).
 - **Local LLM Inference (`app/llm_service.py`)**
   - Runs `HuggingFaceTB/SmolLM2-135M-Instruct` locally with `AutoTokenizer` chat templates, token counting, and live sampling controls (`temperature`, `top_p`, `max_new_tokens`).
-- **RAG Pipeline (`app/rag_service.py`)**
-  - Upload `.pdf`, `.txt`, or `.md` files, split into overlapping chunks, embed with `all-MiniLM-L6-v2`, and search via **FAISS**.
+- **Document questions (`app/rag_service.py`, `app/document_answers.py`)**
+  - Select one or more PDF, TXT or Markdown files with **+**, ask a question and use **RAG** for follow-ups. Expand **Documents in this chat** to check the filenames.
+  - Search combines BM25 keyword matching and cosine similarity. The local setup uses MiniLM. The cloud setup uses FastEmbed with BGE Small. The first upload may download model weights. If embeddings are unavailable, keyword search still works. Set `RAG_EMBEDDINGS=0` to disable embeddings.
+  - Answers include source quotes with PDF page numbers or text passage numbers. The app checks quotes against retrieved text. Review the quotes to confirm the model's interpretation.
+  - Each file can contain up to 10 MB and 500 passages. Scanned PDFs require OCR before upload. Retrieval sends up to six passages per question, so ask narrower questions for large collections.
+  - The app stores filenames, extracted text and optional vectors in the chat database. Deleting a chat removes its documents. Use persistent storage for the database to retain files across redeployments. In cloud mode, retrieved passages and chat context go to the configured model provider.
 - **AI Agent & Tool Use (`app/agent_service.py`)**
   - ReAct-style agent loop with `search_docs`, `query_chat_stats`, `calculate`, and `create_ticket` tools.
 - **LLMOps & Monitoring (`app/ops_service.py`, `ops_dashboard.py`, `Dockerfile`)**
@@ -44,5 +48,6 @@ An end-to-end **Enterprise AI Knowledge, Agent & LLMOps Platform** built with **
 5. **Run RAG Evaluation or LoRA Fine-Tuning:**
    ```powershell
    python evaluate_rag.py
+   python evaluate_rag.py --answers
    python finetune_lora.py
    ```

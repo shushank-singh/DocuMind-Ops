@@ -21,14 +21,14 @@ class MemoryTests(unittest.TestCase):
         self.addCleanup(engine.dispose)
         Base.metadata.create_all(engine)
         session = sessionmaker(bind=engine)
+        self.session = session
 
         def db():
             with session() as connection:
                 yield connection
 
         self.enterContext(patch.dict(main.app.dependency_overrides, {get_db: db}))
-        self.rag = RAGService()
-        self.enterContext(patch("app.rag_service.HAS_VECTOR_RAG", False))
+        self.rag = RAGService(semantic=False)
         self.enterContext(patch("app.agent_service.rag_service", self.rag))
         self.enterContext(patch.multiple(main, rag_service=self.rag,
                                         response_cache=ResponseCache(), rate_limiter=RateLimiter()))
@@ -70,10 +70,14 @@ class MemoryTests(unittest.TestCase):
         self.assertEqual(upload(self.a).status_code, 303)
         self.send(self.a, "Pickup?", chat, "rag")
         self.assertIn("Thursday", self.context()[-1])
+        with self.session() as db:
+            self.assertEqual(self.rag.filenames(db, chat), ["a.txt"])
+        calls = self.model.call_count
         self.send(self.b, "Pickup?", mode="rag")
-        self.assertEqual(self.context(), ["Pickup?"])
+        self.assertEqual(self.model.call_count, calls)
         self.a.post(f"/chats/{chat}/delete", follow_redirects=False)
-        self.assertEqual(self.rag.chunk_count(chat), 0)
+        with self.session() as db:
+            self.assertEqual(self.rag.filenames(db, chat), [])
 
     def test_agent(self):
         chat = self.send(self.a, "Remember teal")

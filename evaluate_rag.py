@@ -1,43 +1,50 @@
-"""Simple RAG & LLM evaluation script for retrieval hit-rate and answer faithfulness."""
+﻿"""Evaluate retrieval in a temporary database. Add --answers to test generation too."""
+import argparse
 
-from app.llm_service import llm_service
-from app.rag_service import rag_service
+from sqlalchemy import create_engine
+from sqlalchemy.orm import Session
 
-TEST_CASES = [
-    {
-        "doc": "DocuMind Ops uses FAISS for vector search and SQLite for chat logs.",
-        "question": "What vector database does DocuMind Ops use?",
-        "expected_keyword": "faiss",
-    },
-    {
-        "doc": "Rate limiting in DocuMind Ops allows 20 requests per minute per IP.",
-        "question": "What is the rate limit per minute?",
-        "expected_keyword": "20",
-    },
+from app.database import Base, Conversation
+from app.document_answers import answer_documents
+from app.rag_service import RAGService
+
+
+CASES = [
+    ("ops.txt", "DocuMind uses NumPy for vector search.", "Which library handles vector search?", "numpy"),
+    ("limits.txt", "Rate limiting allows 20 requests per minute per IP.", "What is the rate limit per minute?", "20"),
+    ("garage.txt", "Automobile repair is available on Tuesday.", "When can I get my car fixed?", "tuesday"),
 ]
 
 
-def run_eval() -> None:
-    retrieval_hits = 0
-    faithful_answers = 0
-
-    for idx, case in enumerate(TEST_CASES, start=1):
-        rag_service.add_document(f"eval_{idx}.txt", case["doc"].encode("utf-8"))
-        hits = rag_service.search(case["question"], top_k=1)
-        retrieved_text = hits[0]["text"].lower() if hits else ""
-        if case["expected_keyword"] in retrieved_text:
-            retrieval_hits += 1
-
-        prompt = f"Context: {retrieved_text}\nQuestion: {case['question']}"
-        res = llm_service.generate_reply([{"role": "user", "content": prompt}], temperature=0.1, max_new_tokens=60)
-        if case["expected_keyword"] in res["reply"].lower():
-            faithful_answers += 1
-
-        print(f"Case {idx} | Retrieved: {bool(hits)} | Answer: {res['reply']}")
-
-    total = len(TEST_CASES)
-    print(f"\nRetrieval Hit Rate: {retrieval_hits}/{total}")
-    print(f"Faithful Answers:   {faithful_answers}/{total}")
+def run_eval():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--answers", action="store_true")
+    args = parser.parse_args()
+    engine = create_engine("sqlite://")
+    Base.metadata.create_all(engine)
+    service = RAGService()
+    with Session(engine) as db:
+        chat = Conversation(session_id="eval")
+        db.add(chat)
+        db.flush()
+        for name, text, _, _ in CASES:
+            service.add_document(db, chat.id, name, text.encode())
+        print("Embedding backend:", service.model if service.semantic else "keyword only")
+        retrieved = answered = 0
+        for name, _, question, expected in CASES:
+            hits = service.search(db, chat.id, question, top_k=1)
+            found = hits[0]["source"] if hits else None
+            print(question, "->", found)
+            retrieved += int(found == name)
+            if args.answers:
+                result = answer_documents(service, db, chat.id, question, [], temperature=0.1, max_new_tokens=600)
+                print(result["reply"])
+                answered += int(expected in result["reply"].split("**Sources**")[0].lower()
+                                and any(s["filename"] == name for s in result["sources"]))
+        print(f"Top retrieval matches: {retrieved}/{len(CASES)}")
+        if args.answers:
+            print(f"Expected keyword and source: {answered}/{len(CASES)}")
+    engine.dispose()
 
 
 if __name__ == "__main__":

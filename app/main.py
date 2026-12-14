@@ -12,12 +12,13 @@ from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from app.agent_service import run_agent
-from app.database import Conversation, Message, RequestLog, get_db, init_db
+from app.database import Conversation, Message, RagTurn, RequestLog, get_db, init_db
+from app.document_answers import answer_documents
 from app.image_service import generate_image_markdown, is_image_request
 from app.llm_service import llm_service
 from app.memory import build_history
 from app.ops_service import rate_limiter, response_cache
-from app.rag_service import rag_service
+from app.rag_service import MAX_BYTES, rag_service
 
 
 @asynccontextmanager
@@ -109,7 +110,7 @@ def home(request: Request, chat_id: int | None = None, db: Session = Depends(get
             "conversations": conversations,
             "active_chat": active_chat,
             "messages": messages,
-            "doc_chunks": rag_service.chunk_count(active_chat.id) if active_chat else 0,
+            "documents": rag_service.filenames(db, active_chat.id),
         },
     )
     if is_new:
@@ -135,7 +136,6 @@ def delete_chat(request: Request, chat_id: int, db: Session = Depends(get_db)):
     sid, _ = get_session_id(request)
     chat = db.query(Conversation).filter(Conversation.id == chat_id, Conversation.session_id == sid).first()
     if chat:
-        rag_service.clear_chat(chat_id)
         db.delete(chat)
         db.commit()
     return RedirectResponse(url="/", status_code=303)
@@ -166,13 +166,12 @@ def regenerate_last(
     previous = messages.pop() if messages[-1].role == "assistant" else None
     if messages:
         history = build_history(messages[:-1])
-        history.append({"role": "user", "content": messages[-1].content})
-        result = llm_service.generate_reply(
-            history=history,
-            temperature=temperature,
-            top_p=top_p,
-            max_new_tokens=max_new_tokens,
-        )
+        options = dict(temperature=temperature, top_p=top_p, max_new_tokens=max_new_tokens)
+        if messages[-1].rag_turn:
+            result = answer_documents(rag_service, db, chat_id, messages[-1].content, history, **options)
+        else:
+            history.append({"role": "user", "content": messages[-1].content})
+            result = llm_service.generate_reply(history=history, **options)
         if previous is not None:
             db.delete(previous)
         db.add(Message(conversation_id=chat_id, role="assistant", content=result["reply"]))
@@ -181,20 +180,31 @@ def regenerate_last(
     return RedirectResponse(url=f"/?chat_id={chat_id}", status_code=303)
 
 
+def save_uploads(db, chat_id, files):
+    try:
+        for file in files:
+            if file.filename:
+                rag_service.add_document(db, chat_id, file.filename, file.file.read(MAX_BYTES + 1))
+        db.commit()
+    except ValueError as exc:
+        db.rollback()
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
 @app.post("/documents/upload")
-async def upload_document(
-    request: Request, file: UploadFile = File(...), chat_id: int = Form(...),
+def upload_document(
+    request: Request, file: list[UploadFile] = File(...), chat_id: int = Form(...),
     db: Session = Depends(get_db),
 ):
     sid, _ = get_session_id(request)
     if not db.query(Conversation).filter_by(id=chat_id, session_id=sid).first():
         raise HTTPException(status_code=404, detail="Chat not found")
-    rag_service.add_document(file.filename or "document.txt", await file.read(), chat_id=chat_id)
+    save_uploads(db, chat_id, file)
     return RedirectResponse(url=f"/?chat_id={chat_id}", status_code=303)
 
 
 @app.post("/chats/{chat_id}/send")
-async def send_message(
+def send_message(
     request: Request,
     chat_id: int,
     content: str = Form(...),
@@ -204,7 +214,7 @@ async def send_message(
     mode: str = Form("chat"),
     use_rag: bool = Form(False),
     use_agent: bool = Form(False),
-    file: UploadFile | None = File(None),
+    file: list[UploadFile] = File(default=[]),
     db: Session = Depends(get_db),
 ):
     client_ip = request.client.host if request.client else "unknown"
@@ -236,16 +246,14 @@ async def send_message(
         .order_by(Message.created_at.asc(), Message.id.asc())
         .all()
     )
-    if file and file.filename:
-        raw_bytes = await file.read()
-        if raw_bytes:
-            rag_service.add_document(file.filename, raw_bytes, chat_id=chat_id)
-            use_rag = True
+    attached = any(f.filename for f in file)
+    if attached:
+        save_uploads(db, chat_id, file)
+        use_rag = True
 
-    use_agent = use_agent or (mode == "agent")
+    use_agent = not attached and (use_agent or mode == "agent")
     use_rag = use_rag or (mode == "rag")
-    chat_chunks = rag_service.chunk_count(chat_id)
-    resolved_mode = "agent" if use_agent else ("rag" if use_rag and chat_chunks else "chat")
+    resolved_mode = "agent" if use_agent else ("rag" if use_rag else "chat")
     start_time = time.perf_counter()
     # A repeated prompt can have new history, new documents or tool side effects.
     history = build_history(past_messages)
@@ -255,14 +263,13 @@ async def send_message(
                 clean_text, db=db, chat=chat, history=history,
                 temperature=temperature, max_new_tokens=max_new_tokens,
             )
+        elif use_rag:
+            result = answer_documents(
+                rag_service, db, chat_id, clean_text, history, temperature=temperature,
+                top_p=top_p, max_new_tokens=max_new_tokens,
+            )
         else:
-            prompt_content = clean_text
-            if use_rag and chat_chunks:
-                hits = rag_service.search(clean_text, chat_id=chat_id, top_k=3)
-                context_block = "\n".join(f"[{h['source']} | score={h['score']}] {h['text']}" for h in hits)
-                prompt_content = f"Use this context to answer:\n{context_block}\n\nQuestion: {clean_text}"
-
-            history.append({"role": "user", "content": prompt_content})
+            history.append({"role": "user", "content": clean_text})
 
             result = llm_service.generate_reply(
                 history=history,
@@ -276,9 +283,11 @@ async def send_message(
         raise
 
     latency_ms = round((time.perf_counter() - start_time) * 1000, 1)
-    final_reply = maybe_attach_image(clean_text, result["reply"])
+    final_reply = result["reply"] if "sources" in result else maybe_attach_image(clean_text, result["reply"])
 
     user_msg = Message(conversation_id=chat_id, role="user", content=clean_text)
+    if "sources" in result:
+        user_msg.rag_turn = RagTurn()
     assistant_msg = Message(
         conversation_id=chat_id,
         role="assistant",
@@ -297,7 +306,9 @@ async def send_message(
     db.commit()
 
     if wants_json:
-        resp = JSONResponse({"reply": final_reply, "title": chat.title, "chat_id": chat.id})
+        resp = JSONResponse({"reply": final_reply, "title": chat.title, "chat_id": chat.id,
+                             "sources": result.get("sources", []),
+                             "documents": rag_service.filenames(db, chat.id)})
     else:
         resp = RedirectResponse(url=f"/?chat_id={chat_id}", status_code=303)
     if is_new:

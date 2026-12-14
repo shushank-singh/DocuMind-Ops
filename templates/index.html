@@ -125,18 +125,22 @@
                 <footer class="composer-wrap">
                     <form id="sendForm" class="composer-shell" action="/chats/{{ active_chat.id }}/send" method="post" enctype="multipart/form-data">
                         <div class="mode-switch">
-                            <label class="mode-tab"><input type="radio" name="mode" value="chat" {% if doc_chunks == 0 %}checked{% endif %} onchange="updatePlaceholder('chat')"><span>Chat</span></label>
-                            <label class="mode-tab"><input type="radio" name="mode" value="rag" {% if doc_chunks > 0 %}checked{% endif %} onchange="updatePlaceholder('rag')"><span>RAG{% if doc_chunks > 0 %} ({{ doc_chunks }}){% endif %}</span></label>
+                            <label class="mode-tab"><input type="radio" name="mode" value="chat" {% if not documents %}checked{% endif %} onchange="updatePlaceholder('chat')"><span>Chat</span></label>
+                            <label class="mode-tab"><input type="radio" name="mode" value="rag" {% if documents %}checked{% endif %} onchange="updatePlaceholder('rag')"><span id="ragLabel">RAG{% if documents %} ({{ documents|length }}){% endif %}</span></label>
                             <label class="mode-tab"><input type="radio" name="mode" value="agent" onchange="updatePlaceholder('agent')"><span>Agent</span></label>
                             <span id="attachedFileBadge" class="attached-badge hidden">
                                 <span id="attachedFileName"></span>
                                 <button type="button" class="btn-clear-file" onclick="clearAttachedFile()" title="Remove file">&times;</button>
                             </span>
                         </div>
+                        <details id="documentList" {% if not documents %}hidden{% endif %}>
+                            <summary>Documents in this chat</summary>
+                            <ul>{% for name in documents %}<li>{{ name }}</li>{% endfor %}</ul>
+                        </details>
                         <div class="composer-pill">
                             <label class="btn-attach" title="Attach PDF / TXT / MD">
                                 +
-                                <input id="fileInput" type="file" name="file" accept=".pdf,.txt,.md" onchange="onAttachFile(this)">
+                                <input id="fileInput" type="file" name="file" multiple accept=".pdf,.txt,.md" onchange="onAttachFile(this)">
                             </label>
                             <textarea id="promptInput" name="content" rows="1" placeholder="Ask DocuMind anything..." required></textarea>
                             <button type="button" class="btn-send" id="sendBtn" onclick="submitChat(event)" title="Send">↑</button>
@@ -259,6 +263,7 @@
 
             const userText = input.value.trim();
             const formData = new FormData(form);
+            if (!document.getElementById('fileInput').files.length) formData.delete('file');
             document.querySelectorAll('#paramsDrawer input').forEach(p => {
                 if (p.name) formData.set(p.name, p.value);
             });
@@ -309,6 +314,16 @@
                 if (data.chat_id) {
                     form.action = `/chats/${data.chat_id}/send`;
                 }
+                if (data.documents?.length) {
+                    const details = document.getElementById('documentList');
+                    details.hidden = false;
+                    details.querySelector('ul').replaceChildren(...data.documents.map(name => {
+                        const li = document.createElement('li');
+                        li.textContent = name;
+                        return li;
+                    }));
+                    document.getElementById('ragLabel').textContent = 'RAG (' + data.documents.length + ')';
+                }
 
                 if (feed && data.reply) {
                     const aiBubble = document.createElement('article');
@@ -358,12 +373,12 @@
             const badge = document.getElementById('attachedFileBadge');
             const nameEl = document.getElementById('attachedFileName');
             if (fileInput.files && fileInput.files[0]) {
-                nameEl.textContent = '📎 ' + fileInput.files[0].name;
+                nameEl.textContent = fileInput.files.length > 1 ? fileInput.files.length + ' files' : '📎 ' + fileInput.files[0].name;
                 badge.classList.remove('hidden');
                 const ragRadio = document.querySelector('input[name="mode"][value="rag"]');
                 if (ragRadio) ragRadio.checked = true;
                 updatePlaceholder('rag');
-                showToast('Attached ' + fileInput.files[0].name);
+                showToast('Attached ' + nameEl.textContent);
             } else {
                 badge.classList.add('hidden');
             }
