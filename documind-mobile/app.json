@@ -1,0 +1,33 @@
+{
+  "expo": {
+    "name": "DocuMind",
+    "slug": "documind-mobile",
+    "version": "1.0.0",
+    "icon": "./assets/mark.png",
+    "userInterfaceStyle": "automatic",
+    "ios": {
+      "bundleIdentifier": "com.documindops.mobile",
+      "supportsTablet": true
+    },
+    "android": {
+      "package": "com.documindops.mobile"
+    },
+    "plugins": [
+      "expo-sqlite",
+      "expo-font",
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#5142D7",
+          "image": "./assets/mark.png",
+          "imageWidth": 140
+        }
+      ]
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "8426d840-f940-4afd-87c3-2c72d3f7c6c2"
+      }
+    }
+  }
+}
