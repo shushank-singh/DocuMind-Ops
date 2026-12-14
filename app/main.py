@@ -15,6 +15,7 @@ from app.agent_service import run_agent
 from app.database import Conversation, Message, RequestLog, get_db, init_db
 from app.image_service import generate_image_markdown, is_image_request
 from app.llm_service import llm_service
+from app.memory import build_history
 from app.ops_service import rate_limiter, response_cache
 from app.rag_service import rag_service
 
@@ -61,7 +62,7 @@ SESSION_COOKIE = "documind_uid"
 def get_session_id(request: Request) -> tuple[str, bool]:
     """Return (session_id, is_new) from cookie or generate a new one."""
     sid = request.cookies.get(SESSION_COOKIE)
-    if sid:
+    if sid and re.fullmatch(r"[0-9a-f]{32}", sid):
         return sid, False
     return uuid.uuid4().hex, True
 
@@ -97,7 +98,7 @@ def home(request: Request, chat_id: int | None = None, db: Session = Depends(get
         messages = (
             db.query(Message)
             .filter(Message.conversation_id == active_chat.id)
-            .order_by(Message.created_at.asc())
+            .order_by(Message.created_at.asc(), Message.id.asc())
             .all()
         )
 
@@ -134,6 +135,7 @@ def delete_chat(request: Request, chat_id: int, db: Session = Depends(get_db)):
     sid, _ = get_session_id(request)
     chat = db.query(Conversation).filter(Conversation.id == chat_id, Conversation.session_id == sid).first()
     if chat:
+        rag_service.clear_chat(chat_id)
         db.delete(chat)
         db.commit()
     return RedirectResponse(url="/", status_code=303)
@@ -155,25 +157,24 @@ def regenerate_last(
     messages = (
         db.query(Message)
         .filter(Message.conversation_id == chat_id)
-        .order_by(Message.created_at.asc())
+        .order_by(Message.created_at.asc(), Message.id.asc())
         .all()
     )
     if not messages:
         return RedirectResponse(url=f"/?chat_id={chat_id}", status_code=303)
 
-    if messages[-1].role == "assistant":
-        db.delete(messages[-1])
-        db.commit()
-        messages = messages[:-1]
-
-    history = [{"role": m.role, "content": m.content} for m in messages]
-    if history:
+    previous = messages.pop() if messages[-1].role == "assistant" else None
+    if messages:
+        history = build_history(messages[:-1])
+        history.append({"role": "user", "content": messages[-1].content})
         result = llm_service.generate_reply(
             history=history,
             temperature=temperature,
             top_p=top_p,
             max_new_tokens=max_new_tokens,
         )
+        if previous is not None:
+            db.delete(previous)
         db.add(Message(conversation_id=chat_id, role="assistant", content=result["reply"]))
         db.commit()
 
@@ -181,11 +182,15 @@ def regenerate_last(
 
 
 @app.post("/documents/upload")
-async def upload_document(file: UploadFile = File(...), chat_id: int | None = Form(None)):
-    raw_bytes = await file.read()
-    rag_service.add_document(file.filename or "document.txt", raw_bytes, chat_id=chat_id or 0)
-    target = f"/?chat_id={chat_id}" if chat_id else "/"
-    return RedirectResponse(url=target, status_code=303)
+async def upload_document(
+    request: Request, file: UploadFile = File(...), chat_id: int = Form(...),
+    db: Session = Depends(get_db),
+):
+    sid, _ = get_session_id(request)
+    if not db.query(Conversation).filter_by(id=chat_id, session_id=sid).first():
+        raise HTTPException(status_code=404, detail="Chat not found")
+    rag_service.add_document(file.filename or "document.txt", await file.read(), chat_id=chat_id)
+    return RedirectResponse(url=f"/?chat_id={chat_id}", status_code=303)
 
 
 @app.post("/chats/{chat_id}/send")
@@ -228,7 +233,7 @@ async def send_message(
     past_messages = (
         db.query(Message)
         .filter(Message.conversation_id == chat_id)
-        .order_by(Message.created_at.asc())
+        .order_by(Message.created_at.asc(), Message.id.asc())
         .all()
     )
     if file and file.filename:
@@ -242,19 +247,15 @@ async def send_message(
     chat_chunks = rag_service.chunk_count(chat_id)
     resolved_mode = "agent" if use_agent else ("rag" if use_rag and chat_chunks else "chat")
     start_time = time.perf_counter()
-    cached_hit = False
-
-    cached_result = response_cache.get(resolved_mode, clean_text) if not (file and file.filename) else None
+    # A repeated prompt can have new history, new documents or tool side effects.
+    history = build_history(past_messages)
     try:
-        if cached_result is not None:
-            result = cached_result
-            cached_hit = True
-        elif use_agent:
-            result = run_agent(clean_text, db=db, temperature=temperature, max_new_tokens=max_new_tokens)
-            response_cache.set(resolved_mode, clean_text, result)
+        if use_agent:
+            result = run_agent(
+                clean_text, db=db, chat=chat, history=history,
+                temperature=temperature, max_new_tokens=max_new_tokens,
+            )
         else:
-            history = [{"role": m.role, "content": m.content} for m in past_messages]
-
             prompt_content = clean_text
             if use_rag and chat_chunks:
                 hits = rag_service.search(clean_text, chat_id=chat_id, top_k=3)
@@ -269,7 +270,6 @@ async def send_message(
                 top_p=top_p,
                 max_new_tokens=max_new_tokens,
             )
-            response_cache.set(resolved_mode, clean_text, result)
     except Exception as exc:
         if wants_json:
             return JSONResponse({"error": str(exc)}, status_code=500)
@@ -290,7 +290,7 @@ async def send_message(
         input_tokens=result["input_tokens"],
         output_tokens=result["output_tokens"],
         latency_ms=latency_ms,
-        cached=cached_hit,
+        cached=False,
     )
 
     db.add_all([user_msg, assistant_msg, log_entry])
@@ -335,7 +335,9 @@ def api_ask(request: Request, body: AskRequest):
     if not clean_q:
         raise HTTPException(status_code=400, detail="Question cannot be empty.")
 
-    cached = response_cache.get("api", clean_q)
+    sid, is_new = get_session_id(request)
+    key = (sid, clean_q, body.temperature, body.max_new_tokens)
+    cached = response_cache.get(key)
     if cached is not None:
         return JSONResponse({"answer": cached["reply"], "reply": cached["reply"], "cached": True})
 
@@ -344,5 +346,8 @@ def api_ask(request: Request, body: AskRequest):
         temperature=body.temperature,
         max_new_tokens=body.max_new_tokens,
     )
-    response_cache.set("api", clean_q, result)
-    return JSONResponse({"answer": result["reply"], "reply": result["reply"], "cached": False})
+    response_cache.set(key, result)
+    response = JSONResponse({"answer": result["reply"], "reply": result["reply"], "cached": False})
+    if is_new:
+        response.set_cookie(SESSION_COOKIE, sid, httponly=True, samesite="lax")
+    return response

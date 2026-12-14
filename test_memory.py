@@ -1,0 +1,120 @@
+﻿import unittest
+from types import SimpleNamespace
+from unittest.mock import patch
+
+from fastapi.testclient import TestClient
+from sqlalchemy import create_engine
+from sqlalchemy.orm import sessionmaker
+from sqlalchemy.pool import StaticPool
+
+from app import main
+from app.database import Base, get_db
+from app.memory import build_history
+from app.ops_service import ResponseCache, RateLimiter
+from app.rag_service import RAGService
+
+
+class MemoryTests(unittest.TestCase):
+    def setUp(self):
+        engine = create_engine("sqlite://", poolclass=StaticPool,
+                               connect_args={"check_same_thread": False})
+        self.addCleanup(engine.dispose)
+        Base.metadata.create_all(engine)
+        session = sessionmaker(bind=engine)
+
+        def db():
+            with session() as connection:
+                yield connection
+
+        self.enterContext(patch.dict(main.app.dependency_overrides, {get_db: db}))
+        self.rag = RAGService()
+        self.enterContext(patch("app.rag_service.HAS_VECTOR_RAG", False))
+        self.enterContext(patch("app.agent_service.rag_service", self.rag))
+        self.enterContext(patch.multiple(main, rag_service=self.rag,
+                                        response_cache=ResponseCache(), rate_limiter=RateLimiter()))
+        self.model = self.enterContext(patch.object(main.llm_service, "generate_reply"))
+        self.model.return_value = {"reply": "OK", "input_tokens": 1, "output_tokens": 1}
+        self.a, self.b = TestClient(main.app), TestClient(main.app)
+        self.addCleanup(self.a.close)
+        self.addCleanup(self.b.close)
+
+    def send(self, client, text, chat=0, mode="chat"):
+        response = client.post(f"/chats/{chat}/send", headers={"Accept": "application/json"},
+                               data={"content": text, "mode": mode})
+        self.assertEqual(response.status_code, 200, response.text)
+        return response.json()["chat_id"]
+
+    def context(self):
+        return [m["content"] for m in self.model.call_args.kwargs["history"]]
+
+    def test_history_and_isolation(self):
+        chat = self.send(self.a, "My name is Noor")
+        self.send(self.a, "My name?", chat)
+        self.assertEqual(self.context(), ["My name is Noor", "OK", "My name?"])
+        self.send(self.a, "Actually, Ada", chat)
+        self.send(self.a, "My name?", chat)
+        self.assertIn("Actually, Ada", self.context())
+        self.send(self.a, "My name?")
+        self.assertEqual(self.context(), ["My name?"])
+        self.assertNotEqual(self.send(self.b, "My name?", chat), chat)
+        self.assertEqual(self.context(), ["My name?"])
+        self.a.post(f"/chats/{chat}/regenerate", follow_redirects=False)
+        self.assertEqual(self.context()[-3:], ["Actually, Ada", "OK", "My name?"])
+
+    def test_document_access_and_deletion(self):
+        chat = self.send(self.a, "Hello")
+        def upload(client):
+            return client.post("/documents/upload", data={"chat_id": chat},
+                               files={"file": ("a.txt", b"Pickup Thursday")}, follow_redirects=False)
+        self.assertEqual(upload(self.b).status_code, 404)
+        self.assertEqual(upload(self.a).status_code, 303)
+        self.send(self.a, "Pickup?", chat, "rag")
+        self.assertIn("Thursday", self.context()[-1])
+        self.send(self.b, "Pickup?", mode="rag")
+        self.assertEqual(self.context(), ["Pickup?"])
+        self.a.post(f"/chats/{chat}/delete", follow_redirects=False)
+        self.assertEqual(self.rag.chunk_count(chat), 0)
+
+    def test_agent(self):
+        chat = self.send(self.a, "Remember teal")
+        self.send(self.a, "Which color?", chat, "agent")
+        self.assertIn("Remember teal", self.context())
+        self.send(self.b, "Which color?", mode="agent")
+        self.assertEqual(len(self.context()), 1)
+
+    def test_api_cache(self):
+        def ask(client, question="A", **options):
+            return client.post("/api/ask", json={"question": question, **options}).json()["cached"]
+        self.assertFalse(ask(self.a))
+        self.assertTrue(ask(self.a))
+        self.assertFalse(ask(self.b))
+        self.assertFalse(ask(self.a, "a"))
+        self.assertFalse(ask(self.a, temperature=0))
+        self.assertFalse(ask(self.a, max_new_tokens=10))
+
+    def test_legacy_cookie_cannot_share_session(self):
+        for client in (self.a, self.b):
+            client.cookies.set(main.SESSION_COOKIE, "default")
+            response = client.post("/api/ask", json={"question": "Hello"})
+            self.assertFalse(response.json()["cached"])
+
+    def test_long_chat(self):
+        messages = [SimpleNamespace(role=role, content=f"turn {n}: " + "x" * 400)
+                    for n in range(50) for role in ("user", "assistant")]
+        history = build_history(messages)
+        self.assertLessEqual(len(history), 12)
+        self.assertIn("turn 0:", history[0]["content"])
+        self.assertEqual(history[-1]["content"], messages[-1].content)
+        self.assertLess(sum(len(m["content"]) for m in history), 14000)
+        self.assertNotIn("Earlier", messages[0].content)
+
+    def test_cache_eviction(self):
+        cache = ResponseCache(capacity=1)
+        key = ("session", "A", 0.7, 100)
+        with patch("app.ops_service.time.monotonic", return_value=1) as clock:
+            cache.set(key, {})
+            clock.return_value = 302
+            self.assertIsNone(cache.get(key))
+            cache.set(key, {})
+            cache.set(("session", "B", 0.7, 100), {})
+            self.assertIsNone(cache.get(key))

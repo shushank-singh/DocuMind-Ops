@@ -10,7 +10,7 @@ from app.rag_service import rag_service
 
 AGENT_SYSTEM_PROMPT = """You are an AI Agent with access to these tools:
 1. search_docs(query) - Search uploaded documents.
-2. query_chat_stats(unused) - Get total conversations and messages in SQLite.
+2. query_chat_stats(unused) - Get conversation and message counts for this session.
 3. calculate(expression) - Evaluate a math expression like 25 * 4.
 4. create_ticket(summary) - Create a support ticket in the Java microservice.
 5. generate_image(prompt) - Generate an image URL for a visual prompt.
@@ -19,18 +19,18 @@ If you need a tool, reply ONLY with valid JSON: {"tool": "<name>", "arg": "<inpu
 Otherwise, reply directly to the user."""
 
 
-def run_tool(tool_name: str, arg: str, db: Session) -> str:
+def run_tool(tool_name: str, arg: str, db: Session, chat: Conversation) -> str:
     """Execute a registered agent tool and return its string observation."""
     if tool_name == "search_docs":
-        hits = rag_service.search(arg, top_k=3)
+        hits = rag_service.search(arg, chat_id=chat.id, top_k=3)
         if not hits:
             return "No matching documents found."
         return "\n".join(f"[{h['source']}] {h['text']}" for h in hits)
 
     if tool_name == "query_chat_stats":
-        chats = db.query(Conversation).count()
-        msgs = db.query(Message).count()
-        return f"Database has {chats} conversations and {msgs} messages."
+        chats = db.query(Conversation).filter_by(session_id=chat.session_id).count()
+        msgs = db.query(Message).join(Conversation).filter(Conversation.session_id == chat.session_id).count()
+        return f"Your session has {chats} conversations and {msgs} messages."
 
     if tool_name == "calculate":
         if not re.fullmatch(r"[0-9+\-*/().\s]+", arg):
@@ -59,10 +59,11 @@ def run_tool(tool_name: str, arg: str, db: Session) -> str:
     return f"Unknown tool: {tool_name}"
 
 
-def run_agent(user_query: str, db: Session, temperature: float = 0.2, max_new_tokens: int = 150) -> dict:
+def run_agent(user_query: str, db: Session, *, chat: Conversation, history: list[dict],
+              temperature: float = 0.2, max_new_tokens: int = 150) -> dict:
     """Run a 2-step Think -> Tool -> Observe -> Answer workflow."""
     plan = llm_service.generate_reply(
-        history=[{"role": "user", "content": f"{AGENT_SYSTEM_PROMPT}\n\nUser: {user_query}"}],
+        history=[*history, {"role": "user", "content": f"{AGENT_SYSTEM_PROMPT}\n\nUser: {user_query}"}],
         temperature=temperature,
         max_new_tokens=max_new_tokens,
     )
@@ -77,7 +78,7 @@ def run_agent(user_query: str, db: Session, temperature: float = 0.2, max_new_to
             tool_name = action.get("tool")
             arg = str(action.get("arg", ""))
             if tool_name in {"search_docs", "query_chat_stats", "calculate", "create_ticket", "generate_image"}:
-                observation = run_tool(tool_name, arg, db)
+                observation = run_tool(tool_name, arg, db, chat)
                 if tool_name == "generate_image":
                     return {
                         "reply": f"Here is your generated image:\n\n{observation}",
@@ -86,6 +87,7 @@ def run_agent(user_query: str, db: Session, temperature: float = 0.2, max_new_to
                     }
                 final = llm_service.generate_reply(
                     history=[
+                        *history,
                         {
                             "role": "user",
                             "content": f"Question: {user_query}\nFact: {observation}\nAnswer in plain, natural sentences without JSON.",
@@ -104,7 +106,7 @@ def run_agent(user_query: str, db: Session, temperature: float = 0.2, max_new_to
 
     if match:
         return llm_service.generate_reply(
-            history=[{"role": "user", "content": user_query}],
+            history=[*history, {"role": "user", "content": user_query}],
             temperature=temperature,
             max_new_tokens=max_new_tokens,
         )

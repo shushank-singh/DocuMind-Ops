@@ -60,6 +60,10 @@ class RAGService:
             self.chunks_by_chat[chat_id] = []
         return self.indexes[chat_id]
 
+    def clear_chat(self, chat_id: int) -> None:
+        self.indexes.pop(chat_id, None)
+        self.chunks_by_chat.pop(chat_id, None)
+
     def chunk_count(self, chat_id: int | None = None) -> int:
         if chat_id is None:
             return sum(len(c) for c in self.chunks_by_chat.values())

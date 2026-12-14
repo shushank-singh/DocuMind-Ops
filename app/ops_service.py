@@ -1,28 +1,38 @@
 import time
 from collections import defaultdict
+from threading import Lock
 
 
 class ResponseCache:
-    """Simple in-memory TTL cache for repeated (mode, prompt) queries."""
+    """Bounded API cache keyed by session, exact question and generation settings."""
 
-    def __init__(self, ttl_seconds: int = 300):
+    def __init__(self, ttl_seconds: int = 300, capacity: int = 256):
         self.ttl_seconds = ttl_seconds
-        self._store: dict[tuple[str, str], tuple[float, dict]] = {}
+        self.capacity = capacity
+        self._store: dict[tuple[str, str, float, int], tuple[float, dict]] = {}
+        self._lock = Lock()
 
-    def get(self, mode: str, prompt: str) -> dict | None:
-        key = (mode, prompt.strip().lower())
-        entry = self._store.get(key)
-        if not entry:
-            return None
-        expires_at, value = entry
-        if time.time() > expires_at:
-            del self._store[key]
-            return None
-        return value
+    def _expire(self):
+        now = time.monotonic()
+        while self._store:
+            oldest = next(iter(self._store))
+            if self._store[oldest][0] > now:
+                break
+            del self._store[oldest]
 
-    def set(self, mode: str, prompt: str, value: dict) -> None:
-        key = (mode, prompt.strip().lower())
-        self._store[key] = (time.time() + self.ttl_seconds, value)
+    def get(self, key: tuple[str, str, float, int]) -> dict | None:
+        with self._lock:
+            self._expire()
+            entry = self._store.get(key)
+            return entry[1] if entry else None
+
+    def set(self, key: tuple[str, str, float, int], value: dict) -> None:
+        with self._lock:
+            self._expire()
+            self._store.pop(key, None)
+            self._store[key] = (time.monotonic() + self.ttl_seconds, value)
+            if len(self._store) > self.capacity:
+                del self._store[next(iter(self._store))]
 
 
 class RateLimiter:
