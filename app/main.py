@@ -13,6 +13,8 @@ from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.agent_service import run_agent
+from app.calculator import direct_expression, is_word_problem
+from app.chat_stream import stream_chat
 from app.database import ChatPin, Conversation, Document, GeneratedImage, Message, RagTurn, RequestLog, get_db, init_db
 from app.document_answers import answer_documents
 from app.image_service import STYLES, SIZES, ImageUnavailable, generate_image, is_image_request, render_image
@@ -365,6 +367,15 @@ def send_message(
             )
         else:
             history.append({"role": "user", "content": clean_text})
+            if ("application/x-ndjson" in request.headers.get("accept", "")
+                    and not direct_expression(clean_text) and not is_word_problem(clean_text)):
+                bind = db.get_bind()
+                db.rollback()  # Release the database while the model is writing.
+                response = stream_chat(bind, sid, chat_id, history, start_time,
+                                       temperature=temperature, top_p=top_p, max_new_tokens=max_new_tokens)
+                if is_new:
+                    response.set_cookie(SESSION_COOKIE, sid, httponly=True, max_age=2592000, samesite="lax")
+                return response
 
             result = llm_service.generate_reply(
                 history=history,

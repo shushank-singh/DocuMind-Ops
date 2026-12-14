@@ -9,6 +9,21 @@
     flex-direction: column;
     gap: 24px;
 }
+.btn-send[hidden], .streaming .msg-actions { display: none; }
+#stopBtn span { background: currentColor; width: 13px; height: 13px; border-radius: 3px; }
+.streaming .markdown-body { white-space: pre-wrap; }
+.streaming .markdown-body::after {
+    content: "";
+    display: inline-block;
+    width: .48em;
+    height: .95em;
+    margin-left: 3px;
+    vertical-align: middle;
+    background: var(--accent-text);
+    animation: blink .85s ease-in-out infinite alternate;
+}
+@keyframes blink { to { opacity: .25; } }
+.card-msg small { color: var(--text-muted); }
 .card-msg {
     flex: none;
     min-width: 0;

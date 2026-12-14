@@ -62,7 +62,7 @@ function prepareMessage(article, text) {
     const user = article.classList.contains('user');
     const actions = article.querySelector(':scope > .msg-actions');
     const copy = actions.querySelector('.copy-message');
-    copy.onclick = () => copyContent(copy, user ? text : readableMessage(text));
+    copy.onclick = () => copyContent(copy, user ? text : readableMessage(text || body.textContent));
     if (user) {
         body.textContent = text;
         actions.querySelector('.edit-message').onclick = () => {
@@ -89,6 +89,29 @@ function updateJumpButton() {
 function scrollToLatest() {
     feed.scrollTop = feed.scrollHeight;
     updateJumpButton();
+}
+
+async function readChatStream(response, onText) {
+    const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
+    let pending = '';
+    try {
+        while (true) {
+            const {value, done} = await reader.read();
+            if (done) throw new Error('Connection interrupted. Please retry.');
+            pending += value;
+            const lines = pending.split('\n');
+            pending = lines.pop();
+            for (const line of lines) {
+                if (!line.trim()) continue;
+                const event = JSON.parse(line);
+                if (event.error) throw new Error(event.error);
+                if (event.done) return event.done;
+                if (event.delta) onText(event.delta);
+            }
+        }
+    } finally {
+        reader.releaseLock();
+    }
 }
 
 if (feed) {

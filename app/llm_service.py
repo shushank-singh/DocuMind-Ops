@@ -1,10 +1,39 @@
 import json
 import os
 import re
+import threading
 import urllib.error
 import urllib.request
 
 from app.calculator import direct_expression, is_word_problem, math_reply
+
+
+def read_cloud_stream(response, emit, stopped):
+    parts = []
+    usage = {}
+    for line in response:
+        if stopped.is_set():
+            return None
+        if not line.startswith(b"data:"):
+            continue
+        payload = line[5:].strip()
+        if payload == b"[DONE]":
+            break
+        event = json.loads(payload)
+        if event.get("error"):
+            raise RuntimeError("Provider interrupted the stream.")
+        usage = event.get("usage") or (event.get("x_groq") or {}).get("usage") or usage
+        for choice in event.get("choices", []):
+            text = choice.get("delta", {}).get("content")
+            if text:
+                parts.append(text)
+                emit(text)
+    else:
+        raise RuntimeError("Incomplete response stream.")
+    if not "".join(parts).strip():
+        raise RuntimeError("No answer received.")
+    return {"reply": "".join(parts).strip(), "input_tokens": usage.get("prompt_tokens", 0),
+            "output_tokens": usage.get("completion_tokens", 0)}
 
 MODEL_NAME = "Qwen/Qwen2.5-0.5B-Instruct"
 SYSTEM_PROMPT = """You are DocuMind Ops, a friendly, practical assistant.
@@ -92,6 +121,7 @@ class LLMService:
         top_p: float,
         max_new_tokens: int,
         math_plan: bool = False,
+        stream=None,
     ) -> dict:
         """Call an OpenAI-compatible Cloud API (e.g. Groq) for sub-second inference."""
         model_id = self._resolve_cloud_model(api_key)
@@ -104,6 +134,8 @@ class LLMService:
         }
         if math_plan and model_id == "qwen/qwen3.8-27b" and CLOUD_API_URL.startswith("https://api.groq.com/"):
             params["reasoning_effort"] = "none"
+        if stream:
+            params["stream"] = True
         payload = json.dumps(params).encode("utf-8")
 
         req = urllib.request.Request(
@@ -118,6 +150,8 @@ class LLMService:
         )
         try:
             with urllib.request.urlopen(req, timeout=30) as resp:
+                if stream and resp.headers.get_content_type() == "text/event-stream":
+                    return read_cloud_stream(resp, *stream)
                 data = json.loads(resp.read().decode("utf-8"))
         except urllib.error.HTTPError as exc:
             err_body = exc.read().decode("utf-8", errors="ignore")
@@ -169,6 +203,9 @@ class LLMService:
             result[key] += plan[key]
         return result
 
+    def stream_reply(self, history, emit, stopped: threading.Event, **options):
+        return self._generate(history, stream=(emit, stopped), **options)
+
     def _generate(
         self,
         history: list[dict[str, str]],
@@ -177,6 +214,7 @@ class LLMService:
         top_k: int = 50,
         max_new_tokens: int = 1024,
         math_plan: bool = False,
+        stream=None,
     ) -> dict:
         """Generate an assistant reply via Cloud API (if key set) or local Transformer."""
         api_key = os.getenv("GROQ_API_KEY", "").strip() or os.getenv("OPENAI_API_KEY", "").strip()
@@ -185,7 +223,7 @@ class LLMService:
                 api_key = api_key.removeprefix("GROQ_API_KEY=").strip().strip("\"'").removeprefix("Bearer ").strip()
                 if not api_key.startswith("gsk_") or any(c.isspace() for c in api_key):
                     raise ValueError("Check GROQ_API_KEY. Enter only the Groq key without quotes or spaces.")
-            return self._generate_cloud(api_key, history, temperature, top_p, max_new_tokens, math_plan)
+            return self._generate_cloud(api_key, history, temperature, top_p, max_new_tokens, math_plan, stream)
 
         self.load()
 
@@ -200,6 +238,24 @@ class LLMService:
         import torch
 
         do_sample = temperature > 0.0
+        extra = {}
+        if stream:
+            from transformers import StoppingCriteria, StoppingCriteriaList, TextStreamer
+            emit, stopped = stream
+
+            class ReplyStreamer(TextStreamer):
+                def on_finalized_text(self, text, stream_end=False):
+                    if text and not stopped.is_set():
+                        emit(text)
+
+            class Cancelled(StoppingCriteria):
+                def __call__(self, input_ids, scores, **kwargs):
+                    return stopped.is_set()
+
+            extra["streamer"] = ReplyStreamer(self.tokenizer, skip_prompt=True, skip_special_tokens=True)
+            extra["stopping_criteria"] = StoppingCriteriaList([Cancelled()])
+            if stopped.is_set():
+                return None
         with torch.no_grad():
             output_ids = self.model.generate(
                 **inputs,
@@ -209,6 +265,7 @@ class LLMService:
                 top_p=top_p if do_sample else None,
                 top_k=top_k if do_sample else None,
                 pad_token_id=self.tokenizer.eos_token_id,
+                **extra,
             )
 
         new_token_ids = output_ids[0][input_tokens:]

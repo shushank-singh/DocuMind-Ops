@@ -1,0 +1,81 @@
+import io
+import json
+import threading
+import unittest
+from email.message import Message as Headers
+from unittest.mock import patch
+
+from fastapi.testclient import TestClient
+from sqlalchemy import create_engine
+from sqlalchemy.orm import sessionmaker
+from sqlalchemy.pool import StaticPool
+
+from app import main
+from app.database import Base, Message, RequestLog, get_db
+from app.llm_service import read_cloud_stream
+from app.ops_service import RateLimiter
+
+
+class StreamingTests(unittest.TestCase):
+    def setUp(self):
+        engine = create_engine("sqlite://", poolclass=StaticPool,
+                               connect_args={"check_same_thread": False})
+        self.addCleanup(engine.dispose)
+        Base.metadata.create_all(engine)
+        self.session = sessionmaker(bind=engine)
+
+        def db():
+            with self.session() as session:
+                yield session
+
+        self.enterContext(patch.dict(main.app.dependency_overrides, {get_db: db}))
+        self.enterContext(patch.object(main, "rate_limiter", RateLimiter()))
+        self.client = TestClient(main.app)
+        self.addCleanup(self.client.close)
+
+    def ask(self, content="Explain light"):
+        return self.client.post("/chats/0/send", data={"content": content},
+                                headers={"Accept": "application/x-ndjson, application/json"})
+
+    def test_stream_and_save(self):
+        chunks = ["Light ", "travels.\n", "💡"]
+        events = [{"choices": [{"delta": {"content": text}}]} for text in chunks]
+        events.append({"choices": [], "x_groq": {"usage": {"completion_tokens": 4}}})
+        raw = "".join(f"data: {json.dumps(e)}\n\n" for e in events) + "data: [DONE]\n"
+        provider = io.BytesIO(raw.encode())
+        provider.headers = Headers()
+        provider.headers["Content-Type"] = "text/event-stream; charset=utf-8"
+        with patch.dict("os.environ", {"GROQ_API_KEY": "gsk_test"}), \
+                patch.object(main.llm_service, "_cloud_model", "mock"), \
+                patch("urllib.request.urlopen", return_value=provider) as call:
+            response = self.ask()
+        self.assertTrue(json.loads(call.call_args.args[0].data)["stream"])
+        records = [json.loads(line) for line in response.text.splitlines()]
+        self.assertEqual([r["delta"] for r in records[:-1]], chunks)
+        self.assertEqual(records[-1]["done"]["reply"], "".join(chunks))
+        self.assertIn("Light", self.client.get("/").text)
+        with self.session() as db:
+            self.assertEqual(db.query(Message).count(), 2)
+            self.assertEqual(db.query(RequestLog).one().output_tokens, 4)
+
+    def test_interrupted(self):
+        def broken(history, emit, stopped, **options):
+            emit("unfinished")
+            raise RuntimeError("private provider details")
+
+        with patch.object(main.llm_service, "stream_reply", broken):
+            response = self.ask()
+        self.assertIn("error", json.loads(response.text.splitlines()[-1]))
+        self.assertNotIn("private provider details", response.text)
+        with self.session() as db:
+            self.assertFalse(db.query(Message).count())
+
+    def test_cancel_or_missing_done(self):
+        stopped = threading.Event()
+        with self.assertRaises(RuntimeError):
+            read_cloud_stream([], self.fail, stopped)
+        stopped.set()
+        self.assertIsNone(read_cloud_stream([b"data: {}"], self.fail, stopped))
+
+    def test_calculator_still_returns_json(self):
+        self.assertEqual(self.ask("2+2").json()["reply"], "4")
