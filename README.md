@@ -4,6 +4,12 @@ An end-to-end **Enterprise AI Knowledge, Agent & LLMOps Platform** built with **
 
 ## Architecture & Features
 
+- **Live web search (`app/web_search.py`)**
+  - Set `TAVILY_API_KEY` in the server environment and restart. On Render, add it under Environment and redeploy. Keep your existing model settings.
+  - In Chat, change Auto to **Web search**. For the API, POST `{"question":"What changed in the latest Python release?", "response_mode":"web"}` to `/api/ask`.
+  - Each search sends the current question to Tavily. Include the topic in follow-ups and avoid private information. Attachments use document search. Regenerating runs another search and uses additional quota.
+  - The configured model receives up to five results. Web answers arrive in one message with links to the retrieved pages. Check the pages for support before relying on a claim.
+
 - **Core Web & Database (`app/main.py`, `app/database.py`, `templates/index.html`)**
   - FastAPI async web app with Jinja2 templates and SQLite persistence (`Conversation`, `Message`, `RequestLog`).
 - **Local LLM Inference (`app/llm_service.py`)**

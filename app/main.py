@@ -3,6 +3,8 @@ import time
 import base64
 import uuid
 from contextlib import asynccontextmanager
+from pathlib import Path
+from dotenv import load_dotenv
 from fastapi import Depends, FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
@@ -11,6 +13,9 @@ from fastapi.templating import Jinja2Templates
 from pydantic import BaseModel
 from sqlalchemy import func
 from sqlalchemy.orm import Session
+
+# Services read model settings at import time. Keep existing environment values.
+load_dotenv(Path(__file__).resolve().parents[1] / ".env", override=False)
 
 from app.agent_service import run_agent
 from app.response_modes import MODES, asks_about_documents, choose_mode, use_calculator
@@ -21,6 +26,7 @@ from app.image_service import STYLES, SIZES, ImageUnavailable, generate_image, i
 from app.llm_service import llm_service
 from app.memory import build_history
 from app.ops_service import rate_limiter, response_cache
+from app.web_search import answer_web
 from app.rag_service import MAX_BYTES, rag_service
 
 
@@ -258,7 +264,9 @@ def regenerate_last(
         history = build_history(messages[:-1])
         options = dict(temperature=temperature, top_p=top_p, max_new_tokens=max_new_tokens)
         saved_mode = previous.response_mode.name if previous and previous.response_mode else None
-        if messages[-1].rag_turn:
+        if saved_mode == "web":
+            result = answer_web(llm_service, messages[-1].content, **options)
+        elif messages[-1].rag_turn:
             result = answer_documents(rag_service, db, chat_id, messages[-1].content, history, **options)
         else:
             history.append({"role": "user", "content": messages[-1].content})
@@ -375,6 +383,10 @@ def send_message(
                 rag_service, db, chat_id, clean_text, history, temperature=temperature,
                 top_p=top_p, max_new_tokens=max_new_tokens,
             )
+        elif response_mode == "web":
+            selected = resolved_mode = "web"
+            result = answer_web(llm_service, clean_text, temperature=temperature,
+                                top_p=top_p, max_new_tokens=max_new_tokens)
         else:
             history.append({"role": "user", "content": clean_text})
             previous = past_messages[-1].response_mode if past_messages else None
@@ -409,7 +421,7 @@ def send_message(
     final_reply = result["reply"]
 
     user_msg = Message(conversation_id=chat_id, role="user", content=clean_text)
-    if "sources" in result:
+    if "sources" in result and selected != "web":
         user_msg.rag_turn = RagTurn()
     assistant_msg = Message(
         conversation_id=chat_id,
@@ -486,6 +498,11 @@ def api_ask(request: Request, body: AskRequest):
 
     sid, is_new = get_session_id(request)
     selected = choose_mode(clean_q, body.response_mode)
+    if selected == "web":
+        result = answer_web(llm_service, clean_q, temperature=body.temperature,
+                            max_new_tokens=body.max_new_tokens)
+        return {"answer": result["reply"], "reply": result["reply"], "cached": False,
+                "response_mode": selected, "sources": result["sources"]}
     key = (sid, clean_q, body.temperature, body.max_new_tokens, selected)
     cached = response_cache.get(key)
     if cached is not None:

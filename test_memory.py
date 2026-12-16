@@ -1,4 +1,6 @@
 ﻿import unittest
+import json
+from io import BytesIO
 from types import SimpleNamespace
 from unittest.mock import patch
 
@@ -37,6 +39,46 @@ class MemoryTests(unittest.TestCase):
         self.a, self.b = TestClient(main.app), TestClient(main.app)
         self.addCleanup(self.a.close)
         self.addCleanup(self.b.close)
+
+    @patch.dict("os.environ", {"TAVILY_API_KEY": "test-key"})
+    @patch("app.web_search.urlopen")
+    def test_web_search(self, fetch):
+        hit = {"title": "Release", "url": "https://example.org/news", "content": "Released today"}
+        payload = {"results": [dict(hit, url="javascript:bad"), hit, hit]}
+        fetch.side_effect = lambda *a, **kw: BytesIO(json.dumps(payload).encode())
+        chat = self.send(self.a, "private history")
+        question = "Latest release?"
+        data = self.a.post(f"/chats/{chat}/send", headers={"Accept": "application/x-ndjson, application/json"},
+                           data={"content": question, "response_mode": "web"}).json()
+        self.assertEqual(data["response_mode"], "web")
+        self.assertEqual(len(data["sources"]), 1)
+        self.assertIn(hit["url"], data["reply"])
+        self.assertNotIn("javascript:", data["reply"])
+        self.assertEqual(json.loads(fetch.call_args.args[0].data)["query"], question)
+        prompt = self.model.call_args.kwargs["history"]
+        self.assertIn(hit["content"], str(prompt))
+        self.assertNotIn("private history", str(prompt))
+        self.a.post(f"/chats/{chat}/regenerate", follow_redirects=False)
+        self.send(self.a, "continue", chat)
+        self.assertEqual(fetch.call_count, 2)
+        for _ in range(2):
+            result = self.a.post("/api/ask", json={"question": question, "response_mode": "web"}).json()
+            self.assertFalse(result["cached"])
+            self.assertEqual(result["sources"], data["sources"])
+        self.assertEqual(fetch.call_count, 4)
+
+    @patch.dict("os.environ", {"TAVILY_API_KEY": ""})
+    @patch("app.web_search.urlopen")
+    def test_search_failures_do_not_guess(self, fetch):
+        def ask():
+            return self.a.post("/api/ask", json={"question": "news", "response_mode": "web"}).json()["reply"]
+        self.assertIn("TAVILY_API_KEY", ask())
+        fetch.assert_not_called()
+        with patch.dict("os.environ", {"TAVILY_API_KEY": "secret"}):
+            fetch.side_effect = [TimeoutError(), BytesIO(b'{"results":[]}')]
+            self.assertIn("unavailable", ask())
+            self.assertIn("No usable", ask())
+        self.model.assert_not_called()
 
     def send(self, client, text, chat=0, mode="chat"):
         response = client.post(f"/chats/{chat}/send", headers={"Accept": "application/json"},

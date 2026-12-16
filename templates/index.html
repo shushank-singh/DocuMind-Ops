@@ -152,6 +152,7 @@
 
         const responseMode = document.getElementById('responseMode');
         const modeHints = {
+            web: 'Search the web via Tavily. Include all details in this question...',
             learning: 'What would you like to learn?',
             coding: 'Describe a coding task or paste an error...',
             math: 'Enter a calculation or math problem...',
@@ -214,7 +215,9 @@
             if (welcome) welcome.classList.add('hidden');
 
             const thinking = document.getElementById('thinkingIndicator');
-            if (thinking) thinking.lastChild.textContent = formData.get('mode') === 'image' ? ' Creating image...' : ' DocuMind is thinking...';
+            if (thinking) thinking.lastChild.textContent = formData.get('mode') === 'image' ? ' Creating image...'
+                : formData.get('response_mode') === 'web' && !formData.has('file') ? ' Searching the web...'
+                : ' DocuMind is thinking...';
             let userBubble;
             if (feed) {
                 userBubble = newMessage('user', userText);
