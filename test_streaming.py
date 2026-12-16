@@ -4,6 +4,7 @@ import threading
 import unittest
 from email.message import Message as Headers
 from unittest.mock import patch
+from urllib.error import HTTPError
 
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
@@ -12,8 +13,40 @@ from sqlalchemy.pool import StaticPool
 
 from app import main
 from app.database import Base, Message, RequestLog, get_db
-from app.llm_service import read_cloud_stream
+from app.llm_service import LLMService, read_cloud_stream
 from app.ops_service import RateLimiter
+
+
+class LimitTests(unittest.TestCase):
+    def test_window(self):
+        limiter = RateLimiter()
+        with patch("app.ops_service.time.time", return_value=100) as clock:
+            self.assertTrue(all(limiter.allow("a") for _ in range(100)))
+            self.assertFalse(limiter.allow("a"))
+            self.assertTrue(limiter.allow("b"))
+            clock.return_value = 161
+            self.assertTrue(limiter.allow("a"))
+
+    @patch("app.llm_service.CLOUD_API_URL", "https://api.groq.com/openai/v1/chat/completions")
+    @patch("urllib.request.urlopen")
+    def test_fallback(self, request):
+        model = LLMService()
+        model._cloud_model = "qwen/qwen3.8-27b"
+        args = ("test", [], 0.5, 0.9, 256)
+        def error(code):
+            return HTTPError("https://api.groq.com/", code, "test", {}, io.BytesIO())
+
+        request.side_effect = [error(429), io.BytesIO(b'{"choices":[{"message":{"content":"OK"}}]}'),
+                               error(429), error(429), error(401)]
+        self.assertEqual(model._generate_cloud(*args, math_plan=True)["reply"], "OK")
+        with self.assertRaisesRegex(RuntimeError, "Cloud API 429"):
+            model._generate_cloud(*args)
+        with self.assertRaisesRegex(RuntimeError, "Cloud API 401"):
+            model._generate_cloud(*args)
+        bodies = [json.loads(call.args[0].data) for call in request.call_args_list]
+        self.assertNotIn("reasoning_effort", bodies[1])
+        self.assertEqual([b["model"] for b in bodies],
+                         ["qwen/qwen3.8-27b", "openai/gpt-oss-120b"] * 2 + ["qwen/qwen3.8-27b"])
 
 
 class StreamingTests(unittest.TestCase):

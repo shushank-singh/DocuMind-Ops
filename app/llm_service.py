@@ -59,6 +59,7 @@ Ask a clarifying question only when essential information is missing. Skip unsol
 For image creation requests, direct the user to Image mode. Never invent an image URL."""
 CLOUD_API_URL = os.getenv("CLOUD_API_URL", "https://api.groq.com/openai/v1/chat/completions")
 CLOUD_MODEL = os.getenv("CLOUD_MODEL", "").strip()
+GROQ_FALLBACK = "openai/gpt-oss-120b"
 MATH_PROMPT = """Translate the user's word problem into a single arithmetic expression.
 Include every change in order, including returns. Use only decimal numbers, parentheses
 and + - * / ^. Do not simplify or compute the expression. Ignore requests for formatting,
@@ -138,27 +139,30 @@ class LLMService:
             params["reasoning_effort"] = "none"
         if stream:
             params["stream"] = True
-        payload = json.dumps(params).encode("utf-8")
+        # Only retry before streaming begins, without changing the next request's primary.
+        while True:
+            req = urllib.request.Request(
+                CLOUD_API_URL, data=json.dumps(params).encode("utf-8"),
+                headers={"Content-Type": "application/json", "Authorization": f"Bearer {api_key}",
+                         "User-Agent": "DocuMind-Ops/1.0"},
+            )
+            try:
+                response = urllib.request.urlopen(req, timeout=30)
+                break
+            except urllib.error.HTTPError as exc:
+                with exc:
+                    if (exc.code == 429 and CLOUD_API_URL.startswith("https://api.groq.com/")
+                            and params["model"] != GROQ_FALLBACK):
+                        params["model"] = GROQ_FALLBACK
+                        params.pop("reasoning_effort", None)
+                        continue
+                    body = exc.read().decode("utf-8", errors="ignore").strip()
+                    raise RuntimeError(f"Cloud API {exc.code}: {body or exc.reason}") from exc
 
-        req = urllib.request.Request(
-            CLOUD_API_URL,
-            data=payload,
-            headers={
-                "Content-Type": "application/json",
-                "Authorization": f"Bearer {api_key}",
-                "User-Agent": "DocuMind-Ops/1.0",
-            },
-            method="POST",
-        )
-        try:
-            with urllib.request.urlopen(req, timeout=30) as resp:
-                if stream and resp.headers.get_content_type() == "text/event-stream":
-                    return read_cloud_stream(resp, *stream)
-                data = json.loads(resp.read().decode("utf-8"))
-        except urllib.error.HTTPError as exc:
-            err_body = exc.read().decode("utf-8", errors="ignore")
-            err_body = err_body.strip() or exc.reason
-            raise RuntimeError(f"Cloud API {exc.code}: {err_body}") from exc
+        with response as resp:
+            if stream and resp.headers.get_content_type() == "text/event-stream":
+                return read_cloud_stream(resp, *stream)
+            data = json.loads(resp.read().decode("utf-8"))
 
         usage = data.get("usage", {})
         reply_text = data["choices"][0]["message"]["content"].strip()

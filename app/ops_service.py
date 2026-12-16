@@ -38,7 +38,7 @@ class ResponseCache:
 class RateLimiter:
     """Sliding-window per-client rate limiter."""
 
-    def __init__(self, max_requests: int = 20, window_seconds: int = 60):
+    def __init__(self, max_requests: int = 100, window_seconds: int = 60):
         self.max_requests = max_requests
         self.window_seconds = window_seconds
         self._hits: dict[str, list[float]] = defaultdict(list)
