@@ -1,0 +1,48 @@
+name: DocuMind Android
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'documind-mobile/**'
+      - '!documind-mobile/**/*.md'
+      - '.github/workflows/mobile.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Wait for an APK in progress before checking the next commit's compatibility.
+concurrency:
+  group: documind-android-preview
+  cancel-in-progress: false
+
+jobs:
+  release:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    defaults:
+      run:
+        working-directory: documind-mobile
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: documind-mobile/package-lock.json
+      - run: npm ci
+      - name: Check mobile code
+        run: |
+          npx tsc --noEmit
+          npx eslint .
+          node --test *.test.mjs
+      - name: Install release CLI
+        run: npm install --global eas-cli@28.3.1
+      - name: Publish compatible update or build an APK
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: node release.mjs

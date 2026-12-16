@@ -3,6 +3,12 @@
     "name": "DocuMind",
     "slug": "documind-mobile",
     "version": "1.0.0",
+    "runtimeVersion": { "policy": "fingerprint" },
+    "updates": {
+      "url": "https://u.expo.dev/8426d840-f940-4afd-87c3-2c72d3f7c6c2",
+      "checkAutomatically": "ON_LOAD",
+      "fallbackToCacheTimeout": 0
+    },
     "icon": "./assets/mark.png",
     "userInterfaceStyle": "automatic",
     "ios": {
