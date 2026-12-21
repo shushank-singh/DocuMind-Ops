@@ -32,6 +32,11 @@
         </div>
         {% endfor %}
     </nav>
+    <div class="library-links settings-link">
+        <button type="button" id="openSettings" title="Settings and usage" aria-haspopup="dialog">
+            {{ icon('sliders-horizontal') }}<span>Settings &amp; usage</span>
+        </button>
+    </div>
     <div id="chatActions" hidden>
         <button type="button" data-action="pin">{{ icon('pin') }} Pin chat</button>
         <button type="button" data-action="unpin">{{ icon('pin-off') }} Unpin chat</button>
@@ -39,6 +44,7 @@
         <button type="button" data-action="delete">{{ icon('trash-2') }} Delete</button>
     </div>
 </aside>
+{% include 'settings.html' %}
 
 <dialog id="memoryDialog" aria-labelledby="memoryTitle">
     <form id="memoryForm" autocomplete="off">

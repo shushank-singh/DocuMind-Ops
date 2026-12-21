@@ -4,6 +4,11 @@ An end-to-end **Enterprise AI Knowledge, Agent & LLMOps Platform** built with **
 
 ## Architecture & Features
 
+- **Settings & usage**
+  - Open **Settings & usage** at the bottom of the sidebar. Choose a reading size, spacing, accent, motion preference, send shortcut and Chat defaults. Save to keep them in this browser. **Reset defaults** followed by **Save changes** restores the defaults without deleting memory. **Memory** opens the existing session profile.
+  - **Usage** shows 7 or 30 UTC days of saved replies, reported input and output tokens, average response time and activity by mode. Select a bar to see the daily count. Older logs without session ownership, direct API calls and regenerations are excluded. Deleting a conversation does not remove historical usage.
+  - The request meter shows the current server process's rolling limit for your IP. Refresh for a new reading. Other devices behind the same IP can contribute. This meter cannot show Groq, Pollinations or Tavily balances.
+
 - **Web composer**
   - Press Ctrl+/ (Cmd+/ on Mac) to focus the input. Enter sends, Shift+Enter adds a line, and Escape stops a streaming reply. Use **Web** or Alt+W in Chat to toggle Tavily search.
   - Open **Auto** for response styles. With Groq and Qwen 3.8 27B configured, you can switch new Chat requests to GPT-OSS 120B for this page. Regeneration and other modes use the server configuration.

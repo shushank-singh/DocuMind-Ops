@@ -16,6 +16,7 @@
     <link rel="stylesheet" href="/static/documents.css">
     <link rel="stylesheet" href="/static/images.css">
     <link rel="stylesheet" href="/static/feedback.css">
+    <link rel="stylesheet" href="/static/settings.css">
     <script defer src="/static/sidebar.js"></script>
     <script src="/static/vendor/marked.umd.js"></script>
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.22/dist/katex.min.css">
@@ -110,7 +111,8 @@
                 input.style.height = input.scrollHeight + 'px';
             });
             input.addEventListener('keydown', e => {
-                    if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
+                if (e.key === 'Enter' && !e.shiftKey && !e.isComposing &&
+                    (input.dataset.enter !== 'newline' || e.ctrlKey || e.metaKey)) {
                     e.preventDefault();
                     if (input.value.trim()) {
                         submitChat(e);
@@ -156,7 +158,8 @@
             picker.title = 'Chat settings · ' + label;
             picker.setAttribute('aria-label', picker.title);
             const imageMode = mode === 'image';
-            document.getElementById('sendBtn').title = imageMode ? 'Generate image (Enter)' : 'Send (Enter)';
+            const shortcut = input.dataset.enter === 'newline' ? 'Ctrl / ⌘ + Enter' : 'Enter';
+            document.getElementById('sendBtn').title = (imageMode ? 'Generate image' : 'Send') + ' (' + shortcut + ')';
             document.getElementById('imageOptions').hidden = !imageMode;
             document.querySelector('.btn-attach').hidden = imageMode;
             window.chatFiles?.render();
@@ -357,5 +360,6 @@
     </script>
     <script src="/static/documents.js"></script>
     <script src="/static/composer.js"></script>
+    <script src="/static/settings.js"></script>
 </body>
 </html>

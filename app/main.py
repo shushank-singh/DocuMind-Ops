@@ -27,7 +27,7 @@ from app.image_service import (STYLES, SIZES, ImageUnavailable, generate_image, 
 from app.llm_service import chat_models, llm_service
 from app.memory import build_history
 from app.database import MemoryProfile
-from app.ops_service import rate_limiter, response_cache
+from app.ops_service import rate_limiter, response_cache, request_owner, usage_summary
 from app.web_search import answer_web
 from app.rag_service import MAX_BYTES, rag_service
 
@@ -82,6 +82,16 @@ def profile_context(db, sid):
         return {}
     return {key: getattr(row, key) for key in ("name", "preferences", "goals", "notes")
             if getattr(row, key)}
+
+
+@app.get("/api/usage")
+def usage(request: Request, days: int = 7, db: Session = Depends(get_db)):
+    if days not in (7, 30):
+        raise HTTPException(422, "Choose 7 or 30 days.")
+    sid, _ = get_session_id(request)
+    data = usage_summary(db, sid, days)
+    data["rate"] = rate_limiter.snapshot(request.client.host if request.client else "unknown")
+    return JSONResponse(data, headers={"Cache-Control": "private, no-store"})
 
 
 @app.get("/api/memory")
@@ -519,6 +529,7 @@ def send_message(
         response_mode=ResponseMode(name=selected) if selected else None,
     )
     log_entry = RequestLog(
+        owner=request_owner(sid),
         mode=resolved_mode,
         prompt=clean_text,
         input_tokens=result["input_tokens"],

@@ -116,6 +116,9 @@ class StreamingTests(unittest.TestCase):
         self.assertEqual([r["delta"] for r in records[:-1]], chunks)
         self.assertEqual(records[-1]["done"]["reply"], "".join(chunks))
         self.assertEqual(records[-1]["done"]["response_mode"], "learning")
+        activity = self.client.get("/api/usage").json()
+        self.assertEqual(activity["modes"], {"chat": 1})
+        self.assertEqual(activity["output_tokens"], 4)
         self.assertIn("Light", self.client.get("/").text)
         with self.session() as db:
             self.assertEqual(db.query(Message).count(), 2)

@@ -1,6 +1,47 @@
 import time
 from collections import defaultdict
+from datetime import datetime, timedelta, timezone
+from hashlib import sha256
 from threading import Lock
+
+from sqlalchemy import func
+
+from app.database import RequestLog, RequestOwner
+
+
+def session_key(sid):
+    return sha256(sid.encode()).hexdigest()
+
+
+def request_owner(sid):
+    return RequestOwner(session_key=session_key(sid))
+
+
+def usage_summary(db, sid, days):
+    today = datetime.now(timezone.utc).date()
+    start = today - timedelta(days=days - 1)
+    daily = {(start + timedelta(days=i)).isoformat(): 0 for i in range(days)}
+    modes = defaultdict(int)
+    inputs = outputs = total = 0
+    latency = 0.0
+    day = func.date(RequestLog.created_at)
+    rows = (db.query(day, RequestLog.mode, func.count(RequestLog.id),
+                     func.sum(RequestLog.input_tokens), func.sum(RequestLog.output_tokens),
+                     func.sum(RequestLog.latency_ms))
+            .join(RequestOwner).filter(RequestOwner.session_key == session_key(sid),
+                                       RequestLog.created_at >= start,
+                                       RequestLog.created_at < today + timedelta(days=1))
+            .group_by(day, RequestLog.mode))
+    for date, mode, count, tokens_in, tokens_out, elapsed in rows:
+        daily[str(date)] += count
+        modes[mode if mode in {"web", "image", "agent", "rag"} else "chat"] += count
+        total += count
+        inputs += tokens_in or 0
+        outputs += tokens_out or 0
+        latency += elapsed or 0
+    return {"replies": total, "input_tokens": inputs, "output_tokens": outputs,
+            "average_ms": round(latency / total) if total else None,
+            "daily": daily, "modes": dict(modes)}
 
 
 class ResponseCache:
@@ -42,17 +83,23 @@ class RateLimiter:
         self.max_requests = max_requests
         self.window_seconds = window_seconds
         self._hits: dict[str, list[float]] = defaultdict(list)
+        self._lock = Lock()
 
     def allow(self, client_id: str) -> bool:
-        now = time.time()
-        cutoff = now - self.window_seconds
-        recent = [t for t in self._hits[client_id] if t > cutoff]
-        if len(recent) >= self.max_requests:
+        with self._lock:
+            now = time.time()
+            recent = [t for t in self._hits[client_id] if t > now - self.window_seconds]
             self._hits[client_id] = recent
-            return False
-        recent.append(now)
-        self._hits[client_id] = recent
-        return True
+            if len(recent) >= self.max_requests:
+                return False
+            recent.append(now)
+            return True
+
+    def snapshot(self, client_id):
+        with self._lock:
+            cutoff = time.time() - self.window_seconds
+            used = sum(t > cutoff for t in self._hits.get(client_id, ()))
+            return {"used": used, "limit": self.max_requests, "seconds": self.window_seconds}
 
 
 response_cache = ResponseCache()

@@ -115,7 +115,15 @@ class RequestLog(Base):
     output_tokens = Column(Integer, default=0)
     latency_ms = Column(Float, default=0.0)
     cached = Column(Boolean, default=False)
+    owner = relationship("RequestOwner", uselist=False, cascade="all, delete-orphan")
     created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
+
+
+class RequestOwner(Base):
+    """New logs only. Never infer ownership of legacy prompts."""
+    __tablename__ = "request_owners"
+    log_id = Column(Integer, ForeignKey("request_logs.id"), primary_key=True)
+    session_key = Column(String(64), nullable=False, index=True)
 
 
 def init_db() -> None:

@@ -237,6 +237,39 @@ class MemoryTests(unittest.TestCase):
         self.a.delete("/api/memory")
         self.assertTrue(ask()["cached"])
 
+    def test_private_usage_and_windows(self):
+        from datetime import datetime, timedelta, timezone
+        self.send(self.a, "private question")
+        self.send(self.b, "another question")
+        sid = self.a.cookies.get(main.SESSION_COOKIE)
+        with self.session() as db:
+            db.add(main.RequestLog(mode="chat", prompt="legacy", input_tokens=99))
+            db.add(main.RequestLog(owner=main.request_owner(sid), mode="agent", prompt="older",
+                                   created_at=datetime.now(timezone.utc) - timedelta(days=10),
+                                   input_tokens=5, output_tokens=8))
+            db.commit()
+        week = self.a.get("/api/usage")
+        self.assertIn("no-store", week.headers["cache-control"])
+        self.assertNotIn("private question", week.text)
+        self.assertNotIn(sid, week.text)
+        self.assertEqual(week.json()["input_tokens"], 1)
+        self.assertEqual(week.json()["modes"], {"chat": 1})
+        self.assertEqual(len(week.json()["daily"]), 7)
+        self.assertEqual(week.json()["rate"]["used"], 2)
+        month = self.a.get("/api/usage?days=30").json()
+        self.assertEqual(month["replies"], 2)
+        self.assertEqual(month["output_tokens"], 9)
+        self.assertEqual(sum(month["daily"].values()), 2)
+        self.assertEqual(month["rate"], week.json()["rate"])
+        self.assertEqual(self.b.get("/api/usage?days=30").json()["replies"], 1)
+        self.assertEqual(self.a.get("/api/usage?days=365").status_code, 422)
+
+    def test_empty_dashboard(self):
+        data = self.a.get("/api/usage").json()
+        self.assertEqual(data["replies"], 0)
+        self.assertIsNone(data["average_ms"])
+        self.assertEqual(data["rate"]["used"], 0)
+
     def test_long_chat(self):
         messages = [SimpleNamespace(role=role, content=f"turn {n}: " + "x" * 400)
                     for n in range(50) for role in ("user", "assistant")]

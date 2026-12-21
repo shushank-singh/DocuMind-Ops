@@ -10,6 +10,7 @@ from starlette.concurrency import run_in_threadpool
 
 from app.database import Conversation, Message, RequestLog, ResponseMode
 from app.llm_service import llm_service
+from app.ops_service import request_owner
 
 
 def save_reply(bind, sid, chat_id, question, result, start, mode):
@@ -24,7 +25,7 @@ def save_reply(bind, sid, chat_id, question, result, start, mode):
             Message(conversation_id=chat_id, role="user", content=question),
             Message(conversation_id=chat_id, role="assistant", content=result["reply"],
                     response_mode=ResponseMode(name=mode)),
-            RequestLog(mode=mode, prompt=question, input_tokens=result["input_tokens"],
+            RequestLog(owner=request_owner(sid), mode=mode, prompt=question, input_tokens=result["input_tokens"],
                        output_tokens=result["output_tokens"], cached=False,
                        latency_ms=round((time.perf_counter() - start) * 1000, 1)),
         ])

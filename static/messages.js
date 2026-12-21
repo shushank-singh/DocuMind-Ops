@@ -174,7 +174,8 @@ if (feed) {
     else if (!document.getElementById('welcomeStage')) scrollToLatest();
     jumpLatest.onclick = () => feed.scrollTo({
         top: feed.scrollHeight,
-        behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth'
+        behavior: document.documentElement.dataset.motion === 'reduce' ||
+            matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth'
     });
     feed.addEventListener('scroll', updateJumpButton, {passive:true});
     feed.addEventListener('load', updateJumpButton, true);
