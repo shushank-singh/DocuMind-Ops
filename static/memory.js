@@ -24,7 +24,7 @@ async function openMemoryEditor(note = '') {
             if (memoryFields.notes.value.length > 1200) memoryError.textContent = 'Shorten your notes to 1,200 characters before saving.';
         }
     } catch {
-        showToast('Could not load memory. Please try again.');
+        showToast('Could not load memory. Please try again.', 'error');
     }
 }
 
@@ -44,7 +44,7 @@ async function updateMemory(clear) {
         if (!response.ok) throw new Error();
         memoryDialog.close();
         memoryForm.reset();
-        showToast(clear ? 'Memory cleared' : data.enabled ? 'Memory saved' : 'Saved with personalization paused');
+        showToast(clear ? 'Memory cleared' : data.enabled ? 'Memory saved' : 'Saved with personalization paused', 'success');
     } catch {
         memoryError.textContent = 'Could not update memory. Please try again.';
     } finally {

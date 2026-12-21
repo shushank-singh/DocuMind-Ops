@@ -38,6 +38,7 @@ window.chatFiles = (() => {
         prompts.lastElementChild.hidden = total < 2;
         byId('fileQueue').hidden = !queue.length;
         byId('uploadFiles').disabled = busy;
+        byId('uploadFiles').setAttribute('aria-busy', String(busy && queue.length > 0));
         byId('manageFiles').disabled = busy;
         pendingList.replaceChildren(...queue.map((file, index) => {
             const size = file.size < 1048576 ? Math.ceil(file.size / 1024) + ' KB' : (file.size / 1048576).toFixed(1) + ' MB';
@@ -101,7 +102,7 @@ window.chatFiles = (() => {
             ready = result.documents;
             queue.length = 0;
             status.textContent = '';
-            showToast(result.duplicates.length ? 'Duplicate content skipped' : 'Documents ready');
+            showToast(result.duplicates.length ? 'Duplicate content skipped' : 'Documents ready', 'success');
             return true;
         } catch (error) {
             status.textContent = error.message;

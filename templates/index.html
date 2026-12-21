@@ -15,6 +15,7 @@
     <link rel="stylesheet" href="/static/composer.css">
     <link rel="stylesheet" href="/static/documents.css">
     <link rel="stylesheet" href="/static/images.css">
+    <link rel="stylesheet" href="/static/feedback.css">
     <script defer src="/static/sidebar.js"></script>
     <script src="/static/vendor/marked.umd.js"></script>
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.22/dist/katex.min.css">
@@ -26,7 +27,10 @@
     {% macro icon(name) -%}
     <svg class="icon" aria-hidden="true"><use href="/static/icons.svg#{{ name }}"></use></svg>
     {%- endmacro %}
-    <div id="toast" class="toast hidden" role="status"></div>
+    <div id="toast" class="toast hidden">
+        <span id="toastText" role="status"></span>
+        <button type="button" aria-label="Dismiss notification" class="rail-icon">{{ icon('x') }}</button>
+    </div>
 
     <div class="studio-shell">
         <div id="railBackdrop" class="rail-backdrop" onclick="toggleSidebar(false)"></div>
@@ -98,6 +102,7 @@
     {% include 'gallery.html' %}
     <script defer src="/static/images.js"></script>
     <script src="/static/messages.js"></script>
+    <script src="/static/feedback.js"></script>
     <script>
         if (input) {
             input.addEventListener('input', () => {
@@ -112,15 +117,6 @@
                     }
                 }
             });
-        }
-
-        function showToast(msg) {
-            const toast = document.getElementById('toast');
-            if (!toast) return;
-            toast.textContent = msg;
-            toast.classList.remove('hidden');
-            clearTimeout(window._toastTimer);
-            window._toastTimer = setTimeout(() => toast.classList.add('hidden'), 2000);
         }
 
         function toggleParams() {
@@ -223,17 +219,11 @@
             if (welcome) welcome.classList.add('hidden');
 
             const thinking = document.getElementById('thinkingIndicator');
-            thinking?.classList.toggle('rendering', formData.get('mode') === 'image');
-            if (thinking) thinking.lastChild.textContent = formData.get('mode') === 'image' ? ' Creating image...'
-                : formData.get('mode') === 'rag' ? ' Searching documents...'
-                : formData.get('mode') === 'agent' ? ' Working on your task...'
-                : formData.get('response_mode') === 'web' && !formData.has('file') ? ' Searching the web...'
-                : ' DocuMind is thinking...';
+            const feedback = beginReply(formData);
             let userBubble;
             if (feed) {
                 userBubble = newMessage('user', userText);
                 feed.insertBefore(userBubble, thinking);
-                thinking?.classList.remove('hidden');
                 scrollToLatest();
             }
 
@@ -258,7 +248,7 @@
                     stop.onclick = () => controller.abort();
                     data = await readChatStream(res, text => {
                         if (!preview) {
-                            thinking.classList.add('hidden');
+                            feedback.writing();
                             preview = newMessage('assistant', '');
                             preview.classList.add('streaming');
                             feed.insertBefore(preview, thinking);
@@ -270,14 +260,12 @@
                 } else {
                     data = await res.json();
                 }
-                thinking?.classList.add('hidden');
-
                 if (!res.ok || data.error || !data.reply) {
                     const errMsg = data.error || data.detail || `Server error (${res.status})`;
                     userBubble?.remove();
                     if (!feed.querySelector('.card-msg')) welcome?.classList.remove('hidden');
                     if (!input.value) setDraft(userText);
-                    showToast(errMsg);
+                    showToast(errMsg, 'error');
                     return false;
                 }
 
@@ -305,15 +293,18 @@
                         mdEl.after(container);
                         showGeneratedImage(container, data.image);
                     }
-                    if (preview) preview.replaceWith(aiBubble);
+                    if (preview) {
+                        aiBubble.classList.remove('arriving');
+                        preview.replaceWith(aiBubble);
+                    }
                     else feed.insertBefore(aiBubble, thinking);
+                    feedback.complete(data.image);
                     finishEditing(false);
                     if (follow && preview) scrollToLatest();
                     else if (follow) aiBubble.scrollIntoView({block:'start'});
                     updateJumpButton();
                 }
             } catch (err) {
-                thinking?.classList.add('hidden');
                 const stopped = controller.signal.aborted;
                 if (preview?.isConnected) {
                     preview.classList.remove('streaming');
@@ -326,8 +317,9 @@
                     if (!feed.querySelector('.card-msg')) welcome?.classList.remove('hidden');
                     if (!input.value) setDraft(userText);
                 }
-                showToast(stopped ? 'Generation stopped' : err.message || 'Connection interrupted. Please retry.');
+                showToast(stopped ? 'Generation stopped' : err.message || 'Connection interrupted. Please retry.', stopped ? 'info' : 'error');
             } finally {
+                feedback.finish();
                 stop.hidden = true;
                 stop.onclick = null;
                 btn.hidden = false;

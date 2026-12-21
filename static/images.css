@@ -58,11 +58,6 @@
 #fullArt { display: block; width: 100%; height: 58dvh; object-fit: contain; }
 #artSubject { overflow-wrap: anywhere; margin-top: 14px; line-height: 1.5; font-size: .92rem; }
 .art-dialog .image-actions { font-size: .83rem; }
-.thinking.rendering:not(.hidden)::before {
-    content: ""; width: 40px; height: 40px; border-radius: 10px; background: linear-gradient(125deg,#51449e,#37b9ac,#51449e);
-    background-size: 240% 100%; animation: artPulse 1.8s infinite alternate;
-}
-@keyframes artPulse { to { background-position: 100% 0; } }
 @media (max-width: 650px) {
     .art-dialog { padding: 13px; }
     #artGrid { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; }

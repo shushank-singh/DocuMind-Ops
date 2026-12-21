@@ -29,8 +29,8 @@
     min-width: 0;
     max-width: 100%;
     scroll-margin-top: 22px;
-    animation: riseIn .18s ease-out both;
 }
+.card-msg.arriving { animation: riseIn .18s ease-out both; }
 .card-msg.user {
     align-self: flex-end;
     max-width: 82%;

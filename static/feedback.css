@@ -1,0 +1,119 @@
+.visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
+    overflow: hidden;
+}
+.thinking {
+    --task-color: var(--accent-text);
+    flex: none;
+    align-items: flex-start;
+    gap: 12px;
+    width: min(100%, 390px);
+    padding: 4px 0;
+    color: var(--text-main);
+    animation: reveal .2s .12s both;
+}
+.thinking:is([data-mode=rag],[data-mode=web]) { --task-color: var(--teal); }
+.thinking[data-mode=image] { --task-color: #efa9d4; }
+.task-mark {
+    display: grid;
+    place-items: center;
+    position: relative;
+    width: 34px;
+    height: 34px;
+    color: var(--task-color);
+    border-radius: 50%;
+    background: color-mix(in srgb, currentColor 10%, transparent);
+}
+.task-mark::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    border: 1.5px solid transparent;
+    border-top-color: currentColor;
+    border-right-color: currentColor;
+    animation: turn 1.4s linear infinite;
+}
+.task-info { flex: 1; min-width: 0; }
+.task-title { display: flex; align-items: center; gap: 7px; min-height: 24px; font-weight: 500; }
+#taskTime { font-variant-numeric: tabular-nums; color: var(--text-muted); font-size: .75rem; }
+.task-dots { display: inline-flex; gap: 3px; }
+.task-dots i { width: 4px; height: 4px; background: var(--task-color); border-radius: 50%; animation: pulseDot 1.25s infinite; }
+.task-dots i:nth-child(2) { animation-delay: .16s; }
+.task-dots i:nth-child(3) { animation-delay: .32s; }
+.task-lines i, #artGrid > i, #artGrid .loading-art, .art-stage[aria-busy=true], .expand-art[aria-busy=true] {
+    background: linear-gradient(105deg, #222632 35%, #343748 50%, #222632 65%) 100% 0 / 250% 100%;
+    animation: sheen 1.8s ease-in-out infinite;
+}
+.task-lines i { display: block; height: 7px; border-radius: 6px; margin-top: 9px; }
+.task-lines i + i { width: 63%; animation-delay: .12s; }
+.thinking[data-mode=image] .task-lines i:first-child { height: clamp(62px, 14vh, 132px); border-radius: 14px; }
+.thinking[data-mode=image] .task-lines i + i { display: none; }
+#artGrid > i { aspect-ratio: 1; border-radius: 14px; }
+.expand-art[aria-busy=true] { min-height: 90px; min-width: min(240px, 100%); border-radius: 14px; }
+.art-stage:not([aria-busy]) img, .expand-art:not([aria-busy]) img, #artGrid img:not(.loading-art) { animation: reveal .2s both; }
+.image-actions button[aria-busy=true] .icon { animation: turn 1s linear infinite; }
+#sendBtn[aria-busy=true] .icon { display: none; }
+#sendBtn[aria-busy=true]::before, #fileShelf #uploadFiles[aria-busy=true]::before,
+#memoryForm button[type=submit]:disabled::before, #confirmAction:disabled::before {
+    content: "";
+    display: inline-block;
+    width: .95em;
+    height: .95em;
+    border: 2px solid currentColor;
+    border-right-color: transparent;
+    border-radius: 50%;
+    animation: turn .85s linear infinite;
+}
+#fileProgress::-webkit-progress-value { transition: width .14s ease-out; }
+#fileQueue li, #readyFiles, #editNotice, #jumpLatest, .composer-panel, #chatActions,
+#paramsDrawer, #imageOptions, dialog[open], .source-list details[open] blockquote {
+    animation: popIn .16s ease-out both;
+}
+dialog[open]::backdrop { animation: reveal .16s both; }
+.mode-tab span, .message-action, .rail-icon, .tool-chip, .btn-attach, .image-actions button,
+.citation-link, #fileShelf button, .starter, #artGrid button {
+    transition: background-color .15s, border-color .15s, color .15s, transform .13s ease-out;
+}
+:is(.mode-tab span,.message-action,.rail-icon,.tool-chip,.btn-attach,.image-actions button,.citation-link,
+#fileShelf button,.starter,#artGrid button):active { transform: scale(.96); }
+#artGrid img { transition: transform .25s; }
+@media (hover: hover) {
+    #artGrid button:hover img { transform: scale(1.025); }
+    .citation-link:hover { transform: translateY(-2px); }
+}
+#toast {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    max-width: min(94vw, 520px);
+    width: max-content;
+    border: 1px solid #43495c;
+    border-radius: 14px;
+    padding: 7px 8px 7px 14px;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+    pointer-events: auto;
+    animation: reveal .18s both;
+}
+#toast::before { content: ""; flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--accent-text); }
+#toast[data-tone=success]::before { background: var(--teal); }
+#toast[data-tone=error]::before { background: var(--danger); }
+#toast[data-tone=error] { border-color: #905160; }
+#toast .rail-icon { flex-shrink: 0; }
+@media (max-width: 768px) {
+    #toast { top: max(10px, env(safe-area-inset-top)); bottom: auto; }
+}
+@keyframes popIn { from { opacity: 0; transform: translateY(4px) scale(.99); } to { opacity: 1; } }
+@keyframes reveal { from { opacity: 0; } to { opacity: 1; } }
+@keyframes pulseDot { 0%, 70%, 100% { opacity: .35; } 35% { opacity: 1; transform: translateY(-2px); } }
+@keyframes sheen { to { background-position: -65% 0; } }
+@keyframes turn { to { transform: rotate(1turn); } }
+@media (prefers-reduced-motion: reduce) {
+    dialog[open]::backdrop { animation: none; }
+    #fileProgress::-webkit-progress-value { transition: none; }
+    #artGrid button:hover img, .citation-link:hover, button:active, .mode-tab span:active { transform: none !important; }
+}

@@ -164,7 +164,7 @@ async function changeChat(row, action, title = '') {
         setTitle(row, data.title);
     }
     groupChats();
-    showToast({rename:'Chat renamed', pin:'Chat pinned', unpin:'Chat unpinned', delete:'Chat deleted'}[action]);
+    showToast({rename:'Chat renamed', pin:'Chat pinned', unpin:'Chat unpinned', delete:'Chat deleted'}[action], 'success');
 }
 
 function openDialog(title, action) {
@@ -200,7 +200,7 @@ actions.addEventListener('click', async event => {
     if (['rename', 'delete'].includes(action)) editChat(row, action);
     else {
         try { await changeChat(row, action); }
-        catch (error) { showToast(error.message); }
+        catch (error) { showToast(error.message, 'error'); }
     }
 });
 document.getElementById('deleteActive').onclick = () => editChat(list.querySelector('.active'), 'delete');

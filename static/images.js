@@ -26,13 +26,19 @@
     details.append(summary, document.createTextNode(image.prompt));
     function setImage(url) {
         image.url = url;
+        expand.setAttribute('aria-busy', 'true');
         preview.src = url;
         download.href = url + '&download=true';
     }
-    preview.onerror = () => { status.textContent = 'Preview unavailable. Try regenerating.'; };
+    preview.onload = () => expand.removeAttribute('aria-busy');
+    preview.onerror = () => {
+        expand.removeAttribute('aria-busy');
+        status.textContent = 'Preview unavailable. Try regenerating.';
+    };
     regenerate.onclick = async () => {
         if (!confirm('Replace this image? To keep it, choose Reuse prompt instead.')) return;
         regenerate.disabled = true;
+        regenerate.setAttribute('aria-busy', 'true');
         status.textContent = 'Creating a new version…';
         try {
             const response = await fetch('/images/' + image.id + '/regenerate', {method: 'POST'});
@@ -47,6 +53,7 @@
             status.textContent = 'Connection failed. Try again.';
         } finally {
             regenerate.disabled = false;
+            regenerate.removeAttribute('aria-busy');
         }
     };
     const reuse = document.createElement('button');
@@ -107,6 +114,7 @@ function viewArt(items, index) {
     const image = items[index];
     previewNote.textContent = '';
     fullArt.alt = image.subject;
+    fullArt.parentElement.setAttribute('aria-busy', 'true');
     fullArt.src = image.url;
     artElement('artSubject').textContent = image.subject;
     artElement('artPosition').textContent = (index + 1) + ' / ' + items.length + ' · ' + image.style + ' · ' + image.ratio;
@@ -128,7 +136,11 @@ function viewArt(items, index) {
     visit.onclick = () => { viewer.close(); gallery.close(); toggleSidebar(false); };
     if (!viewer.open) viewer.showModal();
 }
-fullArt.onerror = () => { previewNote.textContent = 'This image could not be loaded.'; };
+fullArt.onload = () => fullArt.parentElement.removeAttribute('aria-busy');
+fullArt.onerror = () => {
+    fullArt.parentElement.removeAttribute('aria-busy');
+    previewNote.textContent = 'This image could not be loaded.';
+};
 viewer.onkeydown = event => {
     if (event.key === 'ArrowLeft') prevArt.click();
     if (event.key === 'ArrowRight') nextArt.click();
@@ -151,8 +163,13 @@ function filterArt() {
         const thumb = new Image();
         thumb.loading = 'lazy';
         thumb.alt = '';
+        thumb.className = 'loading-art';
+        thumb.onload = () => thumb.classList.remove('loading-art');
+        thumb.onerror = () => {
+            thumb.classList.remove('loading-art');
+            thumb.alt = 'Preview unavailable';
+        };
         thumb.src = item.url + '&preview=true';
-        thumb.onerror = () => { thumb.alt = 'Preview unavailable'; };
         const title = document.createElement('strong');
         title.textContent = item.subject;
         const meta = document.createElement('small');
@@ -168,6 +185,7 @@ startArt.onclick = () => draftArt();
 gallery.onclose = () => {
     galleryRequest?.abort();
     galleryImages = [];
+    grid.removeAttribute('aria-busy');
     grid.replaceChildren();
 };
 for (const button of document.querySelectorAll('[data-gallery]')) {
@@ -176,6 +194,8 @@ for (const button of document.querySelectorAll('[data-gallery]')) {
         searchArt.value = filterStyle.value = '';
         searchArt.disabled = filterStyle.disabled = startArt.hidden = true;
         galleryNote.textContent = 'Loading images…';
+        grid.setAttribute('aria-busy', 'true');
+        grid.replaceChildren(...Array.from({length: 4}, () => document.createElement('i')));
         gallery.showModal();
         try {
             const response = await fetch('/library', {signal: request.signal});
@@ -186,7 +206,12 @@ for (const button of document.querySelectorAll('[data-gallery]')) {
             searchArt.disabled = filterStyle.disabled = false;
             filterArt();
         } catch {
-            if (!request.signal.aborted) galleryNote.textContent = 'Unable to load images. Reopen the gallery to retry.';
+            if (!request.signal.aborted) {
+                grid.replaceChildren();
+                galleryNote.textContent = 'Unable to load images. Reopen the gallery to retry.';
+            }
+        } finally {
+            if (!request.signal.aborted) grid.removeAttribute('aria-busy');
         }
     };
 }

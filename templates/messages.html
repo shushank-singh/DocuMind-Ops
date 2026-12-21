@@ -38,8 +38,16 @@
     {% else %}
         {% include 'welcome.html' %}
     {% endfor %}
-    <div id="thinkingIndicator" class="thinking hidden" role="status">
-        <span class="dot"></span><span class="dot"></span><span class="dot"></span> DocuMind is thinking...
+    <div id="thinkingIndicator" class="thinking hidden">
+        <span class="task-mark" aria-hidden="true">{{ icon('sparkles') }}</span>
+        <div class="task-info">
+            <div class="task-title"><span id="taskLabel" role="status"></span>
+                <span class="task-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+                <span id="taskTime" aria-hidden="true"></span>
+            </div>
+            <div class="task-lines" aria-hidden="true"><i></i><i></i></div>
+        </div>
     </div>
 </section>
+<div class="visually-hidden" id="replyStatus" role="status"></div>
 <div class="jump-anchor"><button id="jumpLatest" type="button" hidden aria-label="Scroll to latest message" title="Scroll to latest message">{{ icon('arrow-down') }}</button></div>

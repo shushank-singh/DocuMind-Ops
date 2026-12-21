@@ -30,7 +30,7 @@ async function copyContent(button, text) {
             button.setAttribute('aria-label', label);
         }, 1600);
     } catch {
-        showToast('Clipboard unavailable. Select the text to copy it.');
+        showToast('Clipboard unavailable. Select the text to copy it.', 'error');
     }
 }
 
@@ -127,7 +127,9 @@ function prepareMessage(article, text) {
 
 function newMessage(role, text) {
     const template = document.getElementById(role + 'Message');
-    return prepareMessage(template.content.firstElementChild.cloneNode(true), text);
+    const article = prepareMessage(template.content.firstElementChild.cloneNode(true), text);
+    article.classList.add('arriving');
+    return article;
 }
 
 function updateJumpButton() {
@@ -170,7 +172,10 @@ if (feed) {
     const target = /^#message-\d+$/.test(location.hash) && document.getElementById(location.hash.slice(1));
     if (target) target.scrollIntoView({block:'center'});
     else if (!document.getElementById('welcomeStage')) scrollToLatest();
-    jumpLatest.onclick = scrollToLatest;
+    jumpLatest.onclick = () => feed.scrollTo({
+        top: feed.scrollHeight,
+        behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth'
+    });
     feed.addEventListener('scroll', updateJumpButton, {passive:true});
     feed.addEventListener('load', updateJumpButton, true);
     new ResizeObserver(updateJumpButton).observe(feed);
