@@ -12,6 +12,7 @@
     <link rel="stylesheet" href="/static/sidebar.css">
     <link rel="stylesheet" href="/static/welcome.css">
     <link rel="stylesheet" href="/static/messages.css">
+    <link rel="stylesheet" href="/static/composer.css">
     <script defer src="/static/sidebar.js"></script>
     <script src="/static/vendor/marked.umd.js"></script>
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.22/dist/katex.min.css">
@@ -23,7 +24,7 @@
     {% macro icon(name) -%}
     <svg class="icon" aria-hidden="true"><use href="/static/icons.svg#{{ name }}"></use></svg>
     {%- endmacro %}
-    <div id="toast" class="toast hidden"></div>
+    <div id="toast" class="toast hidden" role="status"></div>
 
     <div class="studio-shell">
         <div id="railBackdrop" class="rail-backdrop" onclick="toggleSidebar(false)"></div>
@@ -61,19 +62,12 @@
                             <label class="mode-tab"><input type="radio" name="mode" value="rag" {% if documents %}checked{% endif %} onchange="updatePlaceholder('rag')"><span>{{ icon('files') }} <b id="ragLabel">RAG{% if documents %} ({{ documents|length }}){% endif %}</b></span></label>
                             <label class="mode-tab"><input type="radio" name="mode" value="agent" onchange="updatePlaceholder('agent')"><span>{{ icon('bot') }} Agent</span></label>
                             <label class="mode-tab"><input type="radio" name="mode" value="image" onchange="updatePlaceholder('image')"><span>{{ icon('image') }} Image</span></label>
-                            <label id="responsePicker" {% if documents %}hidden{% endif %}>
-                                <select name="response_mode" id="responseMode" aria-label="Chat response mode" title="Choose how DocuMind answers">
-                                    <option value="auto">Auto</option>
-                                    {% for key, label in response_modes.items() %}
-                                    <option value="{{ key }}">{{ label }}</option>
-                                    {% endfor %}
-                                </select>
-                            </label>
+                        </div>
+                        <div class="composer-pill">
                             <span id="attachedFileBadge" class="attached-badge hidden">
                                 <span id="attachedFileName"></span>
                                 <button type="button" class="btn-clear-file" onclick="clearAttachedFile()" title="Remove file">{{ icon('x') }}</button>
                             </span>
-                        </div>
                         <div id="imageOptions" hidden>
                             <label>Style
                                 <select name="image_style">{% for style in image_styles %}<option>{{ style }}</option>{% endfor %}</select>
@@ -90,14 +84,8 @@
                             <span>Editing a copy · Sends as a new message</span>
                             <button type="button" class="message-action" title="Cancel edit" aria-label="Cancel edit">{{ icon('x') }}</button>
                         </div>
-                        <div class="composer-pill">
-                            <label class="btn-attach" title="Attach PDF / TXT / MD">
-                                {{ icon('paperclip') }}
-                                <input aria-label="Attach documents" id="fileInput" type="file" name="file" multiple accept=".pdf,.txt,.md" onchange="onAttachFile(this)">
-                            </label>
-                            <textarea id="promptInput" name="content" rows="1" placeholder="Ask DocuMind anything..." required></textarea>
-                            <button type="button" class="btn-send" id="sendBtn" onclick="submitChat(event)" title="Send" aria-label="Send message">{{ icon('arrow-up') }}</button>
-                            <button type="button" class="btn-send" id="stopBtn" hidden title="Stop generating" aria-label="Stop generating"><span></span></button>
+                        <textarea id="promptInput" name="content" rows="1" aria-label="Message DocuMind" aria-keyshortcuts="Control+/" placeholder="Ask DocuMind anything..." required></textarea>
+                        {% include 'composer_tools.html' %}
                         </div>
                     </form>
                 </footer>
@@ -125,7 +113,7 @@
         if (input) {
             input.addEventListener('input', () => {
                 input.style.height = 'auto';
-                input.style.height = Math.min(input.scrollHeight, 160) + 'px';
+                input.style.height = input.scrollHeight + 'px';
             });
             input.addEventListener('keydown', e => {
                     if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
@@ -152,9 +140,9 @@
 
         const responseMode = document.getElementById('responseMode');
         const modeHints = {
-            web: 'Search the web via Tavily. Include all details in this question...',
+            web: 'Search the web via Tavily...',
             learning: 'What would you like to learn?',
-            coding: 'Describe a coding task or paste an error...',
+            coding: 'Ask about code or paste an error...',
             math: 'Enter a calculation or math problem...',
             creative: 'Describe what to write, the audience and tone...',
             interview: 'Choose a role or topic for interview practice...',
@@ -166,14 +154,29 @@
         };
         function updatePlaceholder(mode) {
             if (!input) return;
-            document.getElementById('responsePicker').hidden = mode !== 'chat';
+            if (document.getElementById('fileInput').files.length && !['rag', 'agent'].includes(mode)) {
+                document.querySelector('input[name="mode"][value="rag"]').checked = true;
+                mode = 'rag';
+                showToast('Remove the attached files to switch modes.');
+            }
+            document.getElementById('responsePicker').hidden = mode !== 'chat' || responseMode.value === 'web';
+            document.getElementById('webToggle').hidden = mode !== 'chat';
+            document.getElementById('webToggle').setAttribute('aria-pressed', String(mode === 'chat' && responseMode.value === 'web'));
+            const model = document.getElementById('chatModel');
+            const style = responseMode.selectedOptions[0].textContent;
+            const picker = document.getElementById('responsePicker');
+            const label = model?.value ? model.selectedOptions[0].textContent + ' · ' + style : style;
+            document.getElementById('styleLabel').textContent = label;
+            document.getElementById('compactStyle').textContent = model?.value ? 'OSS' : style;
+            picker.title = 'Chat settings · ' + label;
+            picker.setAttribute('aria-label', picker.title);
             const imageMode = mode === 'image';
             document.getElementById('imageOptions').hidden = !imageMode;
             document.querySelector('.btn-attach').hidden = imageMode;
             if (imageMode) clearAttachedFile();
             if (mode === 'rag') input.placeholder = 'Ask about your uploaded documents...';
             else if (imageMode) input.placeholder = 'Describe your image, setting, lighting and colors...';
-            else if (mode === 'agent') input.placeholder = 'Combine file searches, chat counts and calculations. /ticket sends a ticket.';
+            else if (mode === 'agent') input.placeholder = 'Give Agent a task...';
             else input.placeholder = modeHints[responseMode.value] || 'Ask DocuMind anything...';
         }
         updatePlaceholder(document.querySelector('input[name="mode"]:checked').value);
@@ -198,6 +201,8 @@
             const userText = input.value.trim();
             const formData = new FormData(form);
             if (formData.get('mode') !== 'chat') formData.delete('response_mode');
+            if (formData.get('mode') !== 'chat' || responseMode.value === 'web') formData.delete('chat_model');
+            document.dispatchEvent(new Event('composer-send'));
             if (formData.get('mode') !== 'image') {
                 formData.delete('image_style');
                 formData.delete('image_ratio');
@@ -331,7 +336,7 @@
                 stop.hidden = true;
                 stop.onclick = null;
                 btn.hidden = false;
-                btn.disabled = false;
+                btn.disabled = !input.value.trim();
                 feed.classList.remove('sending');
                 updateJumpButton();
             }
@@ -362,16 +367,14 @@
             });
         });
 
-        function onAttachFile(fileInput) {
+        function onAttachFile(fileInput, mode) {
             const badge = document.getElementById('attachedFileBadge');
             const nameEl = document.getElementById('attachedFileName');
             if (fileInput.files && fileInput.files[0]) {
                 nameEl.textContent = fileInput.files.length > 1 ? fileInput.files.length + ' files' : fileInput.files[0].name;
                 badge.classList.remove('hidden');
-                if (!document.querySelector('input[name="mode"][value="agent"]').checked) {
-                    document.querySelector('input[name="mode"][value="rag"]').checked = true;
-                    updatePlaceholder('rag');
-                }
+                document.querySelector('input[name="mode"][value="' + mode + '"]').checked = true;
+                updatePlaceholder(mode);
                 showToast('Attached ' + nameEl.textContent);
             } else {
                 badge.classList.add('hidden');
@@ -384,5 +387,6 @@
             document.getElementById('attachedFileBadge')?.classList.add('hidden');
         }
     </script>
+    <script src="/static/composer.js"></script>
 </body>
 </html>

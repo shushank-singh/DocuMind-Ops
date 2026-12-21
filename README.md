@@ -4,6 +4,11 @@ An end-to-end **Enterprise AI Knowledge, Agent & LLMOps Platform** built with **
 
 ## Architecture & Features
 
+- **Web composer**
+  - Press Ctrl+/ (Cmd+/ on Mac) to focus the input. Enter sends, Shift+Enter adds a line, and Escape stops a streaming reply. Use **Web** or Alt+W in Chat to toggle Tavily search.
+  - Open **Auto** for response styles. With Groq and Qwen 3.8 27B configured, you can switch new Chat requests to GPT-OSS 120B for this page. Regeneration and other modes use the server configuration.
+  - Use **+** to attach documents for RAG or Agent, or drop them on the composer. Supported browsers on HTTPS or localhost also offer dictation. Your browser may use an external speech service. Review the draft before sending.
+
 - **Memory and personalization**
   - Open **Memory** in the sidebar, enable personalization, enter your preferences and goals, and save. The brain icon on a user message opens a draft note for review. Only explicit saves update your profile.
   - Start a new Chat in the same browser to try it. For example, save "I am learning Python and prefer short examples" and ask "Explain loops in my preferred language."

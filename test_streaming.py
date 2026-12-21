@@ -70,6 +70,29 @@ class StreamingTests(unittest.TestCase):
         return self.client.post("/chats/0/send", data={"content": content},
                                 headers={"Accept": "application/x-ndjson, application/json"})
 
+    @patch.dict("os.environ", {"GROQ_API_KEY": "gsk_test"})
+    @patch("app.llm_service.CLOUD_MODEL", "qwen/qwen3.8-27b")
+    @patch("app.llm_service.CLOUD_API_URL", "https://api.groq.com/openai/v1/chat/completions")
+    @patch("urllib.request.urlopen")
+    def test_composer_model_is_request_scoped(self, request):
+        def send(model, accept):
+            return self.client.post("/chats/0/send", data={"content": "Hi", "chat_model": model},
+                                    headers={"Accept": accept})
+        self.assertEqual(send("arbitrary", "application/json").status_code, 422)
+        request.assert_not_called()
+        def reply():
+            body = io.BytesIO(b'{"choices":[{"message":{"content":"OK"}}]}')
+            body.headers = Headers()
+            return body
+        request.side_effect = [reply(), reply(), reply()]
+        with patch.object(main.llm_service, "_cloud_model", "qwen/qwen3.8-27b"):
+            alternate = "openai/gpt-oss-120b"
+            self.assertEqual(send(alternate, "application/json").json()["reply"], "OK")
+            self.assertIn("OK", send(alternate, "application/x-ndjson, application/json").text)
+            self.assertEqual(send("", "application/json").json()["reply"], "OK")
+        self.assertEqual([json.loads(call.args[0].data)["model"] for call in request.call_args_list],
+                         [alternate, alternate, "qwen/qwen3.8-27b"])
+
     def test_stream_and_save(self):
         self.client.put("/api/memory", json={"enabled": True, "preferences": "Use short examples"})
         chunks = ["Light ", "travels.\n", "💡"]

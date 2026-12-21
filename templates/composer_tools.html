@@ -1,0 +1,34 @@
+<div class="composer-tools">
+    <input id="fileInput" type="file" name="file" multiple accept=".pdf,.txt,.md" hidden>
+    <button type="button" class="btn-attach" title="Add files" aria-label="Add files" aria-controls="attachPanel" aria-expanded="false">{{ icon('plus') }}</button>
+    <div class="composer-panel" id="attachPanel" hidden>
+        <button type="button" data-upload="rag">{{ icon('paperclip') }}<span>Ask about files<small>PDF, TXT or Markdown · 10 MB each</small></span></button>
+        <button type="button" data-upload="agent">{{ icon('bot') }}<span>Use files with Agent<small>Search, compare and calculate</small></span></button>
+    </div>
+    <button type="button" id="webToggle" class="tool-chip" aria-label="Web search" aria-pressed="false" title="Web search via Tavily (Alt+W)">{{ icon('globe') }} Web</button>
+    <button type="button" id="responsePicker" class="tool-chip" title="Chat settings" aria-controls="chatPanel" aria-expanded="false">
+        {{ icon('sliders-horizontal') }} <span id="styleLabel">Auto</span><span id="compactStyle"></span> {{ icon('chevron-down') }}
+    </button>
+    <div class="composer-panel" id="chatPanel" hidden>
+        <label>Response style
+            <select name="response_mode" id="responseMode">
+                <option value="auto">Auto</option>
+                {% for key, label in response_modes.items() %}
+                <option value="{{ key }}">{{ label }}</option>
+                {% endfor %}
+            </select>
+        </label>
+        {% if chat_models %}
+        <label>Chat model
+            <select name="chat_model" id="chatModel">
+                {% for key, label in chat_models.items() %}<option value="{{ key }}">{{ label }}</option>{% endfor %}
+            </select>
+        </label>
+        <small>Applies to new Chat messages on this page.</small>
+        {% endif %}
+    </div>
+    <span class="composer-space"></span>
+    <button type="button" id="voiceBtn" class="tool-chip" hidden aria-label="Dictate message" aria-pressed="false" title="Dictate using browser speech recognition">{{ icon('mic') }}</button>
+    <button type="submit" class="btn-send" id="sendBtn" title="Send (Enter)" aria-label="Send message" disabled>{{ icon('arrow-up') }}</button>
+    <button type="button" class="btn-send" id="stopBtn" hidden title="Stop generating (Esc)" aria-label="Stop generating"><span></span></button>
+</div>

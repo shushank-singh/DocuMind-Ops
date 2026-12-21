@@ -71,9 +71,6 @@
     font-weight: 500;
     letter-spacing: normal;
 }
-@media (max-width: 500px) {
-    #responsePicker { width: 100%; text-align: center; }
-}
 .msg-actions { display: flex; align-items: center; gap: 3px; margin-top: 6px; }
 .user .msg-actions { justify-content: flex-end; }
 .message-action {

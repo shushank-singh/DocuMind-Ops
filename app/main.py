@@ -23,7 +23,7 @@ from app.chat_stream import stream_chat
 from app.database import ChatPin, Conversation, Document, GeneratedImage, Message, RagTurn, RequestLog, ResponseMode, get_db, init_db
 from app.document_answers import answer_documents
 from app.image_service import STYLES, SIZES, ImageUnavailable, generate_image, is_image_request, render_image
-from app.llm_service import llm_service
+from app.llm_service import chat_models, llm_service
 from app.memory import build_history
 from app.database import MemoryProfile
 from app.ops_service import rate_limiter, response_cache
@@ -163,6 +163,7 @@ def home(request: Request, chat_id: int | None = None, db: Session = Depends(get
             "documents": rag_service.filenames(db, active_chat.id),
             "image_styles": STYLES,
             "response_modes": MODES,
+            "chat_models": chat_models(),
             "image_ratios": SIZES,
         },
     )
@@ -365,6 +366,7 @@ def send_message(
     max_new_tokens: int = Form(1024),
     mode: str = Form("chat"),
     response_mode: str = Form("auto"),
+    chat_model: str = Form(""),
     image_style: str = Form("Auto"),
     image_ratio: str = Form("1:1"),
     use_rag: bool = Form(False),
@@ -380,6 +382,8 @@ def send_message(
     wants_json = "application/json" in request.headers.get("accept", "")
     if response_mode != "auto" and response_mode not in MODES:
         raise HTTPException(422, "Unknown response mode.")
+    if chat_model and chat_model not in chat_models():
+        raise HTTPException(422, "Unavailable chat model.")
     chat = db.query(Conversation).filter(Conversation.id == chat_id, Conversation.session_id == sid).first()
     if not chat:
         chat = Conversation(session_id=sid, title="New Chat")
@@ -451,7 +455,7 @@ def send_message(
                 bind = db.get_bind()
                 db.rollback()  # Release the database while the model is writing.
                 response = stream_chat(bind, sid, chat_id, history, start_time, response_mode=selected,
-                                       profile=profile,
+                                       profile=profile, chat_model=chat_model,
                                        temperature=temperature, top_p=top_p, max_new_tokens=max_new_tokens)
                 if is_new:
                     response.set_cookie(SESSION_COOKIE, sid, httponly=True, max_age=2592000, samesite="lax")
@@ -460,7 +464,7 @@ def send_message(
             result = llm_service.generate_reply(
                 history=history,
                 response_mode=selected, allow_math=calculate,
-                profile=profile,
+                profile=profile, chat_model=chat_model,
                 temperature=temperature,
                 top_p=top_p,
                 max_new_tokens=max_new_tokens,
