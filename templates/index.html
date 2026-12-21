@@ -6,6 +6,7 @@
     <title>DocuMind — Chat</title>
     <meta name="theme-color" content="#080C17">
     <link rel="icon" href="/static/mark.svg" type="image/svg+xml">
+    <link rel="manifest" href="/static/manifest.webmanifest">
     <link rel="preload" href="/static/fonts/inter.woff2" as="font" type="font/woff2" crossorigin>
     <script>
         try {
@@ -21,26 +22,27 @@
         } catch {}
     </script>
     <link rel="stylesheet" href="/static/design.css?v=8">
-    <link rel="stylesheet" href="/static/style.css?v=8">
-    <link rel="stylesheet" href="/static/sidebar.css?v=8">
-    <link rel="stylesheet" href="/static/welcome.css?v=8">
-    <link rel="stylesheet" href="/static/messages.css?v=8">
+    <link rel="stylesheet" href="/static/style.css?v=14">
+    <link rel="stylesheet" href="/static/sidebar.css?v=14">
+    <link rel="stylesheet" href="/static/welcome.css?v=14">
+    <link rel="stylesheet" href="/static/messages.css?v=14">
     <link rel="stylesheet" href="/static/composer.css?v=8">
     <link rel="stylesheet" href="/static/documents.css?v=8">
     <link rel="stylesheet" href="/static/images.css?v=8">
     <link rel="stylesheet" href="/static/feedback.css?v=8">
-    <link rel="stylesheet" href="/static/settings.css?v=8">
+    <link rel="stylesheet" href="/static/settings.css?v=14">
     <link rel="stylesheet" href="/static/responsive.css?v=8">
     <link rel="stylesheet" href="/static/simple.css?v=13">
     <link rel="stylesheet" href="/static/palette.css?v=10">
     <script defer src="/static/sidebar.js?v=8"></script>
     <script src="/static/vendor/marked.umd.js"></script>
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.22/dist/katex.min.css">
-    <script src="https://cdn.jsdelivr.net/npm/katex@0.16.22/dist/katex.min.js"></script>
+    <link rel="stylesheet" href="/static/vendor/katex/katex.min.css">
+    <script src="/static/vendor/katex/katex.min.js"></script>
     <script src="/static/vendor/purify.min.js"></script>
     <script src="/static/math.js"></script>
 </head>
 <body>
+    <a class="skip-link" href="#messageFeed">Skip to conversation</a>
     {% macro icon(name) -%}
     <svg class="icon" aria-hidden="true"><use href="/static/icons.svg#{{ name }}"></use></svg>
     {%- endmacro %}
@@ -70,6 +72,8 @@
                         <button type="button" id="moreChat" class="btn-ghost" aria-label="Chat options" aria-expanded="false" aria-controls="chatOptions">{{ icon('ellipsis') }}</button>
                         <div id="chatOptions" hidden>
                             <button type="button" id="paramsButton" aria-controls="paramsDrawer" aria-expanded="false">{{ icon('sliders-horizontal') }} Advanced settings</button>
+                            <button type="button" id="exportMarkdown">{{ icon('download') }} Export Markdown</button>
+                            <button type="button" id="printChat">{{ icon('files') }} Print / Save PDF</button>
                             <button type="button" id="deleteActive">{{ icon('trash-2') }} Delete chat</button>
                         </div>
                     </div>
@@ -121,7 +125,7 @@
     {% include 'gallery.html' %}
     {% include 'command_palette.html' %}
     <script defer src="/static/images.js?v=8"></script>
-    <script src="/static/messages.js?v=8"></script>
+    <script src="/static/messages.js?v=15"></script>
     <script src="/static/feedback.js?v=8"></script>
     <script src="/static/tools.js?v=8"></script>
     <script>
@@ -377,7 +381,7 @@
     <script src="/static/documents.js?v=8"></script>
     <script src="/static/composer.js?v=10"></script>
     <script src="/static/settings.js?v=8"></script>
-    <script defer src="/static/palette.js?v=8"></script>
+    <script defer src="/static/palette.js?v=14"></script>
     <script defer src="/static/viewport.js?v=8"></script>
 </body>
 </html>

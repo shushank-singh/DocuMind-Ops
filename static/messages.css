@@ -87,8 +87,8 @@
     justify-content: center;
     align-items: center;
     color: var(--text-muted);
-    min-width: 32px;
-    min-height: 32px;
+    min-width: 34px;
+    min-height: 34px;
     cursor: pointer;
     gap: 6px;
 }
@@ -275,6 +275,9 @@
     color: var(--text-body);
 }
 .code-tools {
+    position: sticky;
+    top: -32px;
+    z-index: 2;
     padding: 6px 10px 6px var(--space-4);
     display: flex;
     align-items: center;
@@ -284,7 +287,8 @@
     font-weight: 550;
     letter-spacing: .015em;
     color: var(--text-secondary);
-    background: #101626;
+    background: rgba(16, 22, 38, 0.96);
+    backdrop-filter: blur(8px);
     border: 1px solid var(--border-subtle);
     border-bottom: 0;
     border-radius: 12px 12px 0 0;

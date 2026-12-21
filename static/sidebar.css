@@ -18,8 +18,8 @@
     border-radius: var(--radius);
 }
 .rail-icon, .btn-close-rail {
-    width: 32px;
-    height: 32px;
+    width: 34px;
+    height: 34px;
     align-items: center;
     justify-content: center;
     flex: none;
@@ -75,7 +75,7 @@
 .session-row.active .session-link { font-weight: 550; color: var(--text-primary); }
 .session-link span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .session-link:focus-visible { outline-offset: -2px; border-radius: 6px; }
-.chat-menu-button { width: 28px; height: 28px; flex: none; }
+.chat-menu-button { width: 30px; height: 30px; flex: none; }
 @media (hover:hover) and (pointer:fine) {
     .session-row:not(:hover,:focus-within,.active) .chat-menu-button[aria-expanded=false] { opacity: 0; }
 }

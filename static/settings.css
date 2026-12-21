@@ -63,7 +63,7 @@
 .theme-card:has(input:checked) { border-color: var(--accent-purple); background: var(--accent-soft); box-shadow: 0 0 0 1px rgba(167, 139, 250, 0.25); }
 .theme-card:has(input:focus-visible) { outline: 2px solid var(--accent-text); outline-offset: 2px; }
 .theme-preview { display: block; height: 32px; border-radius: 8px; border: 1px solid rgba(255, 255, 255, 0.08); }
-.theme-card[data-swatch="cosmic"] .theme-preview { background: radial-gradient(circle at 28% 45%, #c0566b88, transparent 58%), radial-gradient(circle at 75% 55%, #3b599888, transparent 60%), url("/static/bg-cosmos.jpg") center / cover; }
+.theme-card[data-swatch="cosmic"] .theme-preview { background: radial-gradient(circle at 28% 45%, #c0566b88, transparent 58%), radial-gradient(circle at 75% 55%, #3b599888, transparent 60%), url("/static/bg-cosmos.webp") center / cover; }
 .theme-card[data-swatch="aurora"] .theme-preview { background: radial-gradient(circle at 20% 25%, rgba(94, 234, 212, 0.5), transparent 62%), radial-gradient(circle at 82% 78%, rgba(167, 139, 250, 0.5), transparent 62%), #09131F; }
 .theme-card[data-swatch="midnight"] .theme-preview { background: linear-gradient(160deg, #070A12, #0F1422); }
 .theme-card[data-swatch="nebula"] .theme-preview { background: radial-gradient(circle at 30% 30%, rgba(167, 139, 250, 0.65), transparent 62%), radial-gradient(circle at 78% 72%, rgba(232, 121, 249, 0.38), transparent 62%), #110C22; }

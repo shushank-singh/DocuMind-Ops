@@ -10,6 +10,42 @@ function syncConversationState() {
     workspace.classList.toggle('has-conversation', Boolean(feed?.querySelector('.card-msg')));
 }
 
+function exportChatMarkdown() {
+    const msgs = [...document.querySelectorAll('#messageFeed > .card-msg')];
+    if (!msgs.length) return showToast('No messages to export yet.', 'warning');
+    const title = document.querySelector('.topbar-title h2')?.textContent.trim() || 'DocuMind Chat';
+    const lines = ['# ' + title, ''];
+    for (const msg of msgs) {
+        const who = msg.classList.contains('user') ? 'You' : 'DocuMind';
+        const body = msg.querySelector('.markdown-body');
+        const text = (body?.innerText || body?.textContent || '').trim();
+        lines.push('## ' + who, '', text, '');
+    }
+    const slug = title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 48) || 'documind-chat';
+    const blob = new Blob([lines.join('\n')], { type: 'text/markdown;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = slug + '.md';
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    showToast('Conversation exported as Markdown', 'success');
+}
+window.documindExport = {
+    markdown: exportChatMarkdown,
+    print: () => window.print(),
+};
+document.getElementById('exportMarkdown')?.addEventListener('click', () => {
+    document.getElementById('chatOptions').hidden = true;
+    document.getElementById('moreChat')?.setAttribute('aria-expanded', 'false');
+    exportChatMarkdown();
+});
+document.getElementById('printChat')?.addEventListener('click', () => {
+    document.getElementById('chatOptions').hidden = true;
+    document.getElementById('moreChat')?.setAttribute('aria-expanded', 'false');
+    window.print();
+});
+
 function setDraft(text) {
     input.value = text;
     input.dispatchEvent(new Event('input'));
@@ -81,7 +117,23 @@ function highlightCode(codeEl, rawLang) {
         const tok = m[0];
         let cls = '';
         if (tok.startsWith('//') || tok.startsWith('/*') || tok.startsWith('#')) cls = 'tok-com';
-        else if (tok[0] === '"' || tok[0] === "'" || tok[0] === '`') cls = 'tok-str';
+        else if (tok[0] === '`') {
+            if (tok.includes('${') && ['js', 'javascript', 'ts', 'typescript', 'jsx', 'tsx'].includes(lang)) {
+                if (m.index > last) frag.append(text.slice(last, m.index));
+                const tplParts = tok.split(/(\$\{[^}]+\})/);
+                for (const part of tplParts) {
+                    if (!part) continue;
+                    const s = document.createElement('span');
+                    s.className = part.startsWith('${') ? 'tok-kw' : 'tok-str';
+                    s.textContent = part;
+                    frag.append(s);
+                }
+                last = m.index + tok.length;
+                continue;
+            }
+            cls = 'tok-str';
+        }
+        else if (tok[0] === '"' || tok[0] === "'") cls = 'tok-str';
         else if (/^\d/.test(tok)) cls = 'tok-num';
         else if (KEYWORDS.has(tok)) cls = 'tok-kw';
         else if (/^[A-Z]/.test(tok) && /[a-z]/.test(tok)) cls = 'tok-type';
@@ -178,7 +230,10 @@ function formatAnswer(body, text) {
             group.append(toggle, button);
         }
         highlightCode(code, rawLang);
-        pre.before(bar);
+        const wrap = document.createElement('div');
+        wrap.className = 'code-block';
+        pre.before(wrap);
+        wrap.append(bar, pre);
     }
     for (const p of body.querySelectorAll('p')) {
         if (p.textContent.trim() === 'Sources' && p.nextElementSibling?.tagName === 'UL') {

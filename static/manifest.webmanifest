@@ -1,0 +1,17 @@
+{
+  "name": "DocuMind",
+  "short_name": "DocuMind",
+  "description": "Cosmic Glass AI workspace for chat, documents, code, math, and web search.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#080C17",
+  "theme_color": "#080C17",
+  "icons": [
+    {
+      "src": "/static/mark.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

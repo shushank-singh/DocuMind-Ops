@@ -178,7 +178,10 @@ body {
     position: absolute;
     inset: 0;
     z-index: 0;
-    background: url("/static/bg-cosmos.jpg") center / cover no-repeat;
+    background: image-set(
+        url("/static/bg-cosmos.webp") type("image/webp"),
+        url("/static/bg-cosmos.jpg") type("image/jpeg")
+    ) center / cover no-repeat;
     opacity: var(--bg-intensity, 1);
     transition: opacity var(--duration-slow) var(--ease-out);
     pointer-events: none;
@@ -215,7 +218,10 @@ body {
         radial-gradient(ellipse 65% 55% at 24% 28%, rgba(167, 139, 250, 0.30), transparent 68%),
         radial-gradient(ellipse 58% 52% at 80% 72%, rgba(232, 121, 249, 0.16), transparent 70%),
         radial-gradient(ellipse 50% 42% at 70% 18%, rgba(99, 102, 241, 0.22), transparent 70%),
-        url("/static/bg-cosmos.jpg") center / cover no-repeat;
+        image-set(
+            url("/static/bg-cosmos.webp") type("image/webp"),
+            url("/static/bg-cosmos.jpg") type("image/jpeg")
+        ) center / cover no-repeat;
     filter: saturate(1.15) hue-rotate(12deg);
 }
 :root[data-theme="nebula"] .workspace::after {
@@ -478,14 +484,7 @@ body {
 
 .composer-pill {
     width: 100%;
-    background: var(--bg-elevated);
     border: 1px solid var(--border);
-    border-radius: 28px;
-    padding: 8px 12px;
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    box-shadow: var(--shadow);
 }
 
 .composer-pill textarea {
@@ -556,6 +555,73 @@ body {
     gap: 8px;
     color: var(--teal);
     font-size: 0.85rem;
+}
+
+/* Keyboard skip link */
+.skip-link {
+    position: fixed;
+    top: -100px;
+    left: 12px;
+    z-index: 200;
+    padding: 10px 16px;
+    border-radius: var(--radius);
+    background: var(--bg-elevated);
+    border: 1px solid var(--accent-purple);
+    color: var(--text-primary);
+    font-size: 0.88rem;
+    font-weight: 600;
+    text-decoration: none;
+    box-shadow: var(--shadow-elevated);
+    transition: top var(--duration-fast) var(--ease-out);
+}
+.skip-link:focus { top: 12px; }
+
+/* Clean print / Save as PDF stylesheet */
+@media print {
+    html, body, .studio-shell, .workspace, .feed {
+        height: auto !important;
+        overflow: visible !important;
+        background: #fff !important;
+        color: #111 !important;
+    }
+    .rail, .rail-backdrop, .topbar-actions, .params-drawer, .composer-wrap,
+    .cosmic-layer, .workspace::before, .workspace::after, .msg-actions,
+    .code-tools button, #jumpLatest, #toast, .skip-link {
+        display: none !important;
+    }
+    .topbar {
+        background: #fff !important;
+        border-bottom: 1px solid #d1d5db !important;
+        backdrop-filter: none !important;
+        padding: 0 0 12px !important;
+    }
+    .topbar-title h2, .markdown-body, .markdown-body :is(h1,h2,h3,h4,h5,h6,strong,td,th) {
+        color: #111 !important;
+    }
+    .feed { padding: 16px 0 !important; gap: 18px !important; }
+    .user .markdown-body {
+        background: #f3f4f6 !important;
+        border: 1px solid #d1d5db !important;
+        color: #111 !important;
+        box-shadow: none !important;
+    }
+    .markdown-body pre, .code-tools {
+        background: #f8fafc !important;
+        border-color: #cbd5e1 !important;
+        color: #111 !important;
+        max-height: none !important;
+        mask-image: none !important;
+        -webkit-mask-image: none !important;
+        white-space: pre-wrap !important;
+    }
+    .markdown-body pre code, .markdown-body pre span[class^="tok-"], .markdown-body code {
+        color: #111 !important;
+        background: transparent !important;
+    }
+    .markdown-body table { background: #fff !important; border-color: #cbd5e1 !important; }
+    .markdown-body th { background: #f1f5f9 !important; }
+    .markdown-body .katex, .markdown-body .katex-display { color: #111 !important; background: #f8fafc !important; }
+    .card-msg { break-inside: avoid; }
 }
 
 .empty-hint {

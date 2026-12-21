@@ -96,6 +96,7 @@
     .starter small { font-size: .76rem; }
 }
 @media (max-width: 600px) {
+    .starter { background: linear-gradient(125deg, var(--tint) 0%, rgba(12, 17, 32, 0.90) 48%, rgba(9, 13, 25, 0.94) 100%); }
     .welcome-stage { max-width: 420px; padding: 0 6px; }
     .welcome-mark { width: 54px; height: 54px; }
     .welcome-art svg { width: 100%; }

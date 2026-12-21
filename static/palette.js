@@ -18,6 +18,8 @@
             { group: 'Actions', label: 'Open Appearance settings', hint: 'Settings', run: () => window.documindAppearance?.open('preferences') },
             { group: 'Actions', label: 'Open Usage & activity', hint: 'Settings', run: () => window.documindAppearance?.open('usage') },
             { group: 'Actions', label: 'Open Personalization', hint: 'Memory', run: () => document.getElementById('openMemory')?.click() },
+            { group: 'Actions', label: 'Export conversation (Markdown)', hint: 'Export', run: () => window.documindExport?.markdown() },
+            { group: 'Actions', label: 'Print / Save as PDF', hint: 'Export', run: () => window.documindExport?.print() },
             { group: 'Actions', label: 'Toggle sidebar', hint: 'Layout', run: () => { if (typeof setCollapsed === 'function') setCollapsed(!document.getElementById('sidebarRail')?.classList.contains('collapsed')); } },
             { group: 'Themes', label: 'Theme: Cosmic (Original)', hint: 'Theme', run: () => window.documindAppearance?.setTheme('cosmic') },
             { group: 'Themes', label: 'Theme: Aurora (Teal & Violet)', hint: 'Theme', run: () => window.documindAppearance?.setTheme('aurora') },
