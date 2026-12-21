@@ -7,7 +7,7 @@
     {% endif %}
     <div class="markdown-body">{{ msg.content if msg else '' }}</div>
     {% if msg and msg.image %}
-    <div class="generated-image" data-id="{{ msg.id }}" data-url="{{ msg.image.url }}" data-prompt="{{ msg.image.prompt }}"></div>
+    <div class="generated-image" data-image='{{ image_metadata(msg.image)|tojson }}'></div>
     {% endif %}
     <div class="msg-actions">
         <button type="button" class="message-action copy-message" title="Copy message" aria-label="Copy message">{{ icon('copy') }}{{ icon('check') }}</button>

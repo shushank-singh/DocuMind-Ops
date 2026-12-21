@@ -53,9 +53,28 @@ def enhance_prompt(text, style, ratio):
         r"^(?:(?:can|could|would) you )?(?:please )?(?:generate|create|draw|make|paint|sketch|render|show)"
         r"(?: me)? (?:an? |the )?(?:(?:image|picture|pic) of )?", "", subject, flags=re.I,
     ).strip() or subject
+    return subject + prompt_suffix(style, ratio)
+
+
+def prompt_suffix(style, ratio):
     w, h = SIZES[ratio]
     framing = "landscape" if w > h else "portrait orientation" if h > w else "square"
-    return f"{subject}. {STYLES[style]}. {framing} composition, keep key details within the frame."
+    return f". {STYLES[style]}. {framing} composition, keep key details within the frame."
+
+
+def image_metadata(image):
+    return {"id": image.message_id, "url": image.url, "prompt": image.prompt,
+            "subject": image.prompt.removesuffix(prompt_suffix(image.style, image.ratio)),
+            "style": image.style, "ratio": image.ratio}
+
+
+def thumbnail(content):
+    with Image.open(io.BytesIO(content)) as source:
+        source.draft("RGB", (384, 384))
+        source.thumbnail((384, 384))
+        output = io.BytesIO()
+        source.convert("RGB").save(output, format="JPEG", quality=82)
+        return output.getvalue()
 
 
 def _read_image(request, size):

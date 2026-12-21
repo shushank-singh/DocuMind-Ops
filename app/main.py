@@ -22,7 +22,8 @@ from app.response_modes import MODES, asks_about_documents, choose_mode, use_cal
 from app.chat_stream import stream_chat
 from app.database import ChatPin, Conversation, Document, DocumentChunk, GeneratedImage, Message, RagTurn, RequestLog, ResponseMode, get_db, init_db
 from app.document_answers import answer_documents
-from app.image_service import STYLES, SIZES, ImageUnavailable, generate_image, is_image_request, render_image
+from app.image_service import (STYLES, SIZES, ImageUnavailable, generate_image, image_metadata,
+                               is_image_request, render_image, thumbnail)
 from app.llm_service import chat_models, llm_service
 from app.memory import build_history
 from app.database import MemoryProfile
@@ -162,6 +163,7 @@ def home(request: Request, chat_id: int | None = None, db: Session = Depends(get
             "messages": messages,
             "documents": document_inventory(db, active_chat.id),
             "image_styles": STYLES,
+            "image_metadata": image_metadata,
             "response_modes": MODES,
             "chat_models": chat_models(),
             "image_ratios": SIZES,
@@ -182,10 +184,12 @@ def owned_image(request, db, message_id):
 
 
 @app.get("/images/{message_id}")
-def view_image(request: Request, message_id: int, download: bool = False, db: Session = Depends(get_db)):
+def view_image(request: Request, message_id: int, download: bool = False, preview: bool = False,
+               db: Session = Depends(get_db)):
     image = owned_image(request, db, message_id)
     disposition = "attachment" if download else "inline"
-    return Response(image.content, media_type="image/jpeg", headers={
+    content = thumbnail(image.content) if preview and not download else image.content
+    return Response(content, media_type="image/jpeg", headers={
         "Cache-Control": "private, no-store",
         "Content-Disposition": f'{disposition}; filename="documind-{image.seed}.jpg"',
     })
@@ -261,7 +265,7 @@ def library(request: Request, db: Session = Depends(get_db)):
               .filter(Conversation.session_id == sid).order_by(Message.id.desc()))
     return JSONResponse({
         "documents": [{"name": name, "chat": cid, "title": title} for name, cid, title in docs],
-        "images": [{"url": image.url, "message": image.message_id, "chat": cid, "title": title}
+        "images": [{**image_metadata(image), "message": image.message_id, "chat": cid, "title": title}
                    for image, cid, title in images],
     }, headers={"Cache-Control": "private, no-store"})
 
@@ -530,8 +534,7 @@ def send_message(
         resp = JSONResponse({"reply": final_reply, "title": chat.title, "chat_id": chat.id,
                              "response_mode": selected,
                              "tools": result.get("tools", []),
-                             "image": {"id": image.message_id, "url": image.url,
-                                       "prompt": image.prompt} if image else None,
+                             "image": image_metadata(image) if image else None,
                              "sources": result.get("sources", []),
                              "documents": rag_service.filenames(db, chat.id)})
     else:

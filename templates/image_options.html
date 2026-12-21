@@ -1,0 +1,23 @@
+<section id="imageOptions" hidden aria-label="Image settings">
+    <div class="art-styles" role="group" aria-label="Image style">
+        {% for style, description in image_styles.items() %}
+        <label title="{{ description }}">
+            <input type="radio" name="image_style" value="{{ style }}" {% if loop.first %}checked{% endif %}>
+            <span><i aria-hidden="true"></i>{{ style }}</span>
+        </label>
+        {% endfor %}
+    </div>
+    <div class="art-settings">
+        <div class="art-ratios" role="group" aria-label="Aspect ratio">
+            {% for ratio, size in image_ratios.items() %}
+            <label title="{{ size[0] }} × {{ size[1] }}">
+                <input type="radio" name="image_ratio" value="{{ ratio }}" {% if loop.first %}checked{% endif %}>
+                <span><i style="width:{{ 16 * size[0] / size|max }}px;height:{{ 16 * size[1] / size|max }}px"></i>{{ ratio }}</span>
+            </label>
+            {% endfor %}
+        </div>
+        <button type="button" id="artIdea">{{ icon('sparkles') }} Inspire me</button>
+        <button type="button" data-gallery>{{ icon('images') }} Gallery</button>
+        <span id="artCount">0 / 1200</span>
+    </div>
+</section>

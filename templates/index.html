@@ -14,6 +14,7 @@
     <link rel="stylesheet" href="/static/messages.css">
     <link rel="stylesheet" href="/static/composer.css">
     <link rel="stylesheet" href="/static/documents.css">
+    <link rel="stylesheet" href="/static/images.css">
     <script defer src="/static/sidebar.js"></script>
     <script src="/static/vendor/marked.umd.js"></script>
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.22/dist/katex.min.css">
@@ -51,7 +52,7 @@
                 <div id="paramsDrawer" class="params-drawer hidden">
                     <label>Temperature <input form="sendForm" type="number" name="temperature" value="0.7" min="0" max="2" step="0.1"></label>
                     <label>Top-P <input form="sendForm" type="number" name="top_p" value="0.9" min="0.1" max="1" step="0.05"></label>
-                    <label>Max Tokens <input form="sendForm" type="number" name="max_new_tokens" value="1024" min="50" max="4096" step="50"></label>
+                    <label>Max Tokens <input form="sendForm" type="number" name="max_new_tokens" value="1024" min="50" max="4096" step="1"></label>
                 </div>
 
                 {% include 'messages.html' %}
@@ -66,14 +67,7 @@
                         </div>
                         <div class="composer-pill">
                             {% include 'documents.html' %}
-                        <div id="imageOptions" hidden>
-                            <label>Style
-                                <select name="image_style">{% for style in image_styles %}<option>{{ style }}</option>{% endfor %}</select>
-                            </label>
-                            <label>Aspect ratio
-                                <select name="image_ratio">{% for ratio in image_ratios %}<option>{{ ratio }}</option>{% endfor %}</select>
-                            </label>
-                        </div>
+                            {% include 'image_options.html' %}
                         <div id="editNotice" hidden>
                             <span>Editing a copy · Sends as a new message</span>
                             <button type="button" class="message-action" title="Cancel edit" aria-label="Cancel edit">{{ icon('x') }}</button>
@@ -101,7 +95,8 @@
 
     <template id="downloadIcon">{{ icon('download') }}</template>
     <template id="refreshIcon">{{ icon('refresh-cw') }}</template>
-    <script src="/static/images.js"></script>
+    {% include 'gallery.html' %}
+    <script defer src="/static/images.js"></script>
     <script src="/static/messages.js"></script>
     <script>
         if (input) {
@@ -165,6 +160,7 @@
             picker.title = 'Chat settings · ' + label;
             picker.setAttribute('aria-label', picker.title);
             const imageMode = mode === 'image';
+            document.getElementById('sendBtn').title = imageMode ? 'Generate image (Enter)' : 'Send (Enter)';
             document.getElementById('imageOptions').hidden = !imageMode;
             document.querySelector('.btn-attach').hidden = imageMode;
             window.chatFiles?.render();
@@ -193,6 +189,10 @@
             }
 
             const userText = input.value.trim();
+            if (form.elements.mode.value === 'image' && Array.from(userText).length > 1200) {
+                showToast('Shorten the image prompt to 1,200 characters.');
+                return false;
+            }
             const formData = new FormData(form);
             if (formData.get('mode') !== 'chat') formData.delete('response_mode');
             if (formData.get('mode') !== 'chat' || responseMode.value === 'web') formData.delete('chat_model');
@@ -216,12 +216,14 @@
             if (input.value.trim() === userText) {
                 input.value = '';
                 input.style.height = 'auto';
+                input.dispatchEvent(new Event('input'));
             }
 
             const welcome = document.getElementById('welcomeStage');
             if (welcome) welcome.classList.add('hidden');
 
             const thinking = document.getElementById('thinkingIndicator');
+            thinking?.classList.toggle('rendering', formData.get('mode') === 'image');
             if (thinking) thinking.lastChild.textContent = formData.get('mode') === 'image' ? ' Creating image...'
                 : formData.get('mode') === 'rag' ? ' Searching documents...'
                 : formData.get('mode') === 'agent' ? ' Working on your task...'

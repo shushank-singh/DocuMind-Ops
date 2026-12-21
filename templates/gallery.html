@@ -1,0 +1,33 @@
+<dialog id="artGallery" class="art-dialog" aria-labelledby="galleryTitle">
+    <header>
+        <h2 id="galleryTitle">Image gallery</h2>
+        <button class="rail-icon" title="Close gallery" aria-label="Close gallery" data-close>{{ icon('x') }}</button>
+    </header>
+    <div class="gallery-filters">
+        <input type="search" id="artSearch" aria-label="Search images" placeholder="Search prompts or chats">
+        <select id="artFilter" aria-label="Filter by style">
+            <option value="">All styles</option>
+            {% for style in image_styles %}<option>{{ style }}</option>{% endfor %}
+        </select>
+    </div>
+    <p id="galleryStatus" role="status"></p>
+    <div id="artGrid"></div>
+    <button id="startArt" class="btn-primary" hidden>Create an image</button>
+</dialog>
+<dialog id="artViewer" class="art-dialog" aria-label="Image preview">
+    <header>
+        <button id="prevArt" class="rail-icon" aria-label="Previous image">‹</button>
+        <span id="artPosition" aria-live="polite"></span>
+        <button id="nextArt" class="rail-icon" aria-label="Next image">›</button>
+        <button class="rail-icon" title="Close preview" aria-label="Close preview" data-close>{{ icon('x') }}</button>
+    </header>
+    <div class="art-stage"><img id="fullArt" alt=""></div>
+    <p id="artSubject"></p>
+    <div class="image-actions">
+        <a id="saveArt" download>{{ icon('download') }} Download JPG</a>
+        <button id="reuseArt">{{ icon('pencil') }} Reuse prompt</button>
+        <button id="copyArt">{{ icon('copy') }} Copy prompt</button>
+        <a id="visitArt">Open chat {{ icon('arrow-up-right') }}</a>
+    </div>
+    <div id="artStatus" role="status"></div>
+</dialog>

@@ -68,6 +68,25 @@ class ImageTests(unittest.TestCase):
         with self.session() as db:
             self.assertEqual(db.query(GeneratedImage).count(), 0)
 
+    def test_gallery_metadata_and_private_thumbnails(self):
+        result = self.send("Draw a red bicycle", image_style="Watercolor", image_ratio="16:9").json()
+        image = result["image"]
+        entry = self.client.get("/library").json()["images"][0]
+        self.assertEqual(entry["subject"], "red bicycle")
+        self.assertEqual(entry["message"], image["id"])
+        self.assertEqual(entry["chat"], result["chat_id"])
+        self.assertEqual(enhance_prompt(entry["subject"], entry["style"], entry["ratio"]), image["prompt"])
+        url = image["url"] + "&preview=true"
+        preview = self.client.get(url)
+        self.assertEqual(preview.headers["cache-control"], "private, no-store")
+        self.assertEqual(Image.open(io.BytesIO(preview.content)).size, (384, 216))
+        full = self.client.get(url + "&download=true")
+        self.assertEqual(Image.open(io.BytesIO(full.content)).size, (1344, 756))
+        other = TestClient(main.app)
+        self.addCleanup(other.close)
+        self.assertEqual(other.get(url).status_code, 404)
+        self.assertEqual(other.get("/library").json()["images"], [])
+
     def test_private_and_regenerate(self):
         image = self.send("Draw a cat", mode="chat").json()["image"]
         path = f"/images/{image['id']}/regenerate"
