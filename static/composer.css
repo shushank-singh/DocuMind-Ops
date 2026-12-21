@@ -3,7 +3,7 @@
     flex: 0 0 auto;
     padding: 8px 20px max(20px, env(safe-area-inset-bottom));
 }
-.composer-shell { width: min(100%, 780px); margin: auto; gap: 12px; }
+.composer-shell { width: min(100%, 820px); margin: auto; gap: 12px; }
 .composer-shell [hidden] { display: none !important; }
 .mode-switch {
     padding: 3px;
@@ -20,16 +20,19 @@
     grid-template-columns: minmax(0, 1fr);
     padding: 14px;
     gap: 12px;
-    border-radius: 24px;
-    background: linear-gradient(155deg, #1c202b, #151820 80%);
-    border-color: #353a49;
-    box-shadow: 0 12px 32px #0003, inset 0 1px #ffffff06;
-    transition: box-shadow .18s, border-color .18s;
+    border-radius: 22px;
+    background: rgba(13, 18, 32, 0.90);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border-color: rgba(167, 139, 250, 0.22);
+    box-shadow: 0 10px 30px rgba(3, 6, 14, 0.42), inset 0 1px rgba(255, 255, 255, 0.05);
+    transition: box-shadow .18s ease, border-color .18s ease;
 }
 .composer-pill:focus-within {
-    border-color: #8571e5;
-    box-shadow: 0 0 0 3px #8973ff1a, 0 12px 36px #0003;
+    border-color: var(--border-hover);
+    box-shadow: var(--focus-ring), 0 12px 34px rgba(3, 6, 14, 0.46);
 }
+.composer-pill textarea::placeholder { color: var(--text-secondary); opacity: 0.85; }
 .dragging .composer-pill { border-color: var(--teal); background: var(--teal-soft); }
 .composer-pill textarea {
     width: 100%;
@@ -47,11 +50,11 @@
     align-items: center;
     justify-content: center;
     gap: 6px;
-    border: 1px solid #373c4c;
-    color: #c4cad8;
-    background: #ffffff03;
+    border: 1px solid rgba(167, 139, 250, 0.18);
+    color: var(--text-secondary);
+    background: rgba(255, 255, 255, 0.03);
     cursor: pointer;
-    transition: background .15s, color .15s, border-color .15s;
+    transition: background .15s ease, color .15s ease, border-color .15s ease;
 }
 .tool-chip { border-radius: 20px; padding: 0 12px; font-size: .82rem; font-weight: 500; }
 .tool-chip .icon { width: 17px; height: 17px; flex-shrink: 0; }

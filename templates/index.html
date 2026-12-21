@@ -4,21 +4,21 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content">
     <title>DocuMind — Chat</title>
-    <meta name="theme-color" content="#0d0f14">
+    <meta name="theme-color" content="#080C17">
     <link rel="icon" href="/static/mark.svg" type="image/svg+xml">
     <link rel="preload" href="/static/fonts/inter.woff2" as="font" type="font/woff2" crossorigin>
-    <link rel="stylesheet" href="/static/design.css">
-    <link rel="stylesheet" href="/static/style.css">
-    <link rel="stylesheet" href="/static/sidebar.css">
-    <link rel="stylesheet" href="/static/welcome.css">
-    <link rel="stylesheet" href="/static/messages.css">
-    <link rel="stylesheet" href="/static/composer.css">
-    <link rel="stylesheet" href="/static/documents.css">
-    <link rel="stylesheet" href="/static/images.css">
-    <link rel="stylesheet" href="/static/feedback.css">
-    <link rel="stylesheet" href="/static/settings.css">
-    <link rel="stylesheet" href="/static/responsive.css">
-    <link rel="stylesheet" href="/static/simple.css">
+    <link rel="stylesheet" href="/static/design.css?v=6">
+    <link rel="stylesheet" href="/static/style.css?v=6">
+    <link rel="stylesheet" href="/static/sidebar.css?v=6">
+    <link rel="stylesheet" href="/static/welcome.css?v=6">
+    <link rel="stylesheet" href="/static/messages.css?v=6">
+    <link rel="stylesheet" href="/static/composer.css?v=6">
+    <link rel="stylesheet" href="/static/documents.css?v=6">
+    <link rel="stylesheet" href="/static/images.css?v=6">
+    <link rel="stylesheet" href="/static/feedback.css?v=6">
+    <link rel="stylesheet" href="/static/settings.css?v=6">
+    <link rel="stylesheet" href="/static/responsive.css?v=6">
+    <link rel="stylesheet" href="/static/simple.css?v=6">
     <script defer src="/static/sidebar.js"></script>
     <script src="/static/vendor/marked.umd.js"></script>
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.22/dist/katex.min.css">
@@ -41,7 +41,10 @@
         {% include 'sidebar.html' %}
 
         <!-- Main Studio Workspace -->
-        <main class="workspace">
+        <main class="workspace{% if active_chat and messages %} has-conversation{% endif %}" id="workspace">
+            <div class="cosmic-layer cosmic-base-scrim" aria-hidden="true"></div>
+            <div class="cosmic-layer cosmic-welcome-zone" aria-hidden="true"></div>
+            <div class="cosmic-layer cosmic-reading-corridor" aria-hidden="true"></div>
             {% if active_chat %}
                 <header class="topbar">
                     <div class="topbar-title">
@@ -102,7 +105,7 @@
     <template id="refreshIcon">{{ icon('refresh-cw') }}</template>
     {% include 'gallery.html' %}
     <script defer src="/static/images.js"></script>
-    <script src="/static/messages.js"></script>
+    <script src="/static/messages.js?v=6"></script>
     <script src="/static/feedback.js"></script>
     <script src="/static/tools.js"></script>
     <script>
@@ -213,6 +216,7 @@
             if (feed) {
                 userBubble = newMessage('user', userText);
                 feed.insertBefore(userBubble, thinking);
+                syncConversationState();
                 scrollToLatest();
             }
 
@@ -252,6 +256,7 @@
                 if (!res.ok || data.error || !data.reply) {
                     const errMsg = data.error || data.detail || `Server error (${res.status})`;
                     userBubble?.remove();
+                    syncConversationState();
                     if (!feed.querySelector('.card-msg')) welcome?.classList.remove('hidden');
                     if (!input.value) setDraft(userText);
                     showToast(friendlyMessage(errMsg), 'error');
@@ -313,6 +318,7 @@
                     preview.querySelector('.markdown-body').after(note);
                 } else {
                     userBubble?.remove();
+                    syncConversationState();
                     if (!feed.querySelector('.card-msg')) welcome?.classList.remove('hidden');
                     if (!input.value) setDraft(userText);
                 }

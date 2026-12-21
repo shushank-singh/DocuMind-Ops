@@ -1,4 +1,4 @@
-﻿/* Shared type, color, spacing and interaction tokens. */
+/* Shared type, color, spacing and interaction tokens. */
 @font-face {
     font-family: Inter;
     src: url("fonts/inter.woff2") format("woff2");
@@ -13,33 +13,55 @@
 }
 :root {
     color-scheme: dark;
-    --bg-base: #0d0f14;
-    --bg-rail: #11141b;
-    --bg-card: #171a22;
-    --bg-elevated: #1c2029;
-    --border: #2a2e3a;
-    --text-main: #f1f3f5;
-    --text-muted: #a3aabb;
-    --accent: #8b7cff;
-    --accent-text: #b9afff;
-    --accent-fill: #6953de;
-    --accent-soft: rgb(139 124 255 / 13%);
-    --teal: #36d6bd;
-    --teal-soft: rgb(54 214 189 / 10%);
+
+    /* Cosmic Glass design tokens */
+    --bg-base: #080C17;
+    --bg-surface: #151B2C;
+    --bg-elevated: #1B2235;
+
+    --text-primary: #F5F7FF;
+    --text-body: #E2E8F5;
+    --text-secondary: #B4BED3;
+    --text-muted: #929DB5;
+
+    --accent-purple: #A78BFA;
+    --accent-cyan: #67E8F9;
+    --accent-teal: #5EEAD4;
+
+    --code-background: #080D17;
+    --border-subtle: rgba(167, 139, 250, 0.15);
+    --border-hover: rgba(167, 139, 250, 0.40);
+
+    /* Legacy token aliases mapped to the new system */
+    --bg-rail: rgba(10, 14, 26, 0.86);
+    --bg-card: var(--bg-surface);
+    --border: var(--border-subtle);
+    --text-main: var(--text-primary);
+    --accent: var(--accent-purple);
+    --accent-text: #C4B5FD;
+    --accent-fill: #6D55E0;
+    --accent-soft: rgba(167, 139, 250, 0.13);
+    --teal: var(--accent-teal);
+    --teal-soft: rgba(94, 234, 212, 0.11);
     --danger: #ff8593;
-    --focus-ring: 0 0 0 3px rgb(139 124 255 / 20%);
-    --shadow: 0 8px 28px rgb(0 0 0 / 20%);
+    --focus-ring: 0 0 0 3px rgba(167, 139, 250, 0.22);
+    --shadow: 0 8px 28px rgba(3, 6, 14, 0.42);
     --radius: 10px;
     --radius-card: 16px;
     --space-1: 4px;
     --space-2: 8px;
     --space-3: 12px;
     --space-4: 16px;
-    --font-ui: Inter, system-ui, sans-serif;
-    --font-code: "JetBrains Mono", Consolas, monospace;
+    --font-ui: Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    --font-code: "JetBrains Mono", Consolas, ui-monospace, monospace;
 }
 body, button, input, textarea, select { font-family: var(--font-ui); }
-body { -webkit-font-smoothing: antialiased; }
+body {
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+}
 ::selection { color: white; background: var(--accent-fill); }
 ::placeholder { color: var(--text-muted); opacity: 1; }
 :focus-visible, .mode-tab input:focus-visible + span, .btn-attach:focus-within {

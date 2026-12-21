@@ -27,7 +27,7 @@ body {
 .rail {
     width: 290px;
     background: var(--bg-rail);
-    border-right: 1px solid var(--border);
+    border-right: 1px solid var(--border-subtle);
     display: flex;
     flex-direction: column;
     gap: 14px;
@@ -150,7 +150,7 @@ body {
     color: var(--danger);
 }
 
-/* Main Workspace */
+/* Main Workspace — 5-Layer Cosmic Glass Architecture */
 .workspace {
     flex: 1;
     min-width: 0;
@@ -162,14 +162,103 @@ body {
     background: var(--bg-base);
 }
 
+/* Layer 1: Original cosmic wallpaper (stationary, sharp, always visible) */
 .workspace::before {
     content: "";
     position: absolute;
     inset: 0;
-    background: radial-gradient(ellipse 57% 49% at 50% 34%, rgb(139 124 255 / 8%), transparent);
+    z-index: 0;
+    background: url("/static/bg-cosmos.jpg") center / cover no-repeat;
     pointer-events: none;
 }
 
+/* Layers 2 & 3: Independent gradient scrims (pure GPU opacity crossfade, zero blur/snap) */
+.cosmic-layer {
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+}
+
+/* Layer 2: Lightweight midnight-blue global overlay (~26% darkening) */
+.cosmic-base-scrim {
+    background: rgba(8, 12, 23, 0.26);
+}
+
+/* Layer 3A (New Chat): soft elliptical welcome focus (~72% effective center, vibrant edges) */
+.cosmic-welcome-zone {
+    background: radial-gradient(
+        ellipse 56% 54% at 50% 44%,
+        rgba(8, 12, 23, 0.64) 0%,
+        rgba(8, 12, 23, 0.36) 58%,
+        rgba(8, 12, 23, 0) 100%
+    );
+    opacity: 1;
+    transition: opacity 420ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Layer 3B (Active Chat): wide feathered reading corridor aligned with ~850px column
+   Effective darkening with Layer 2: ~90-93% behind response text, ~26-44% on outer cosmic margins */
+.cosmic-reading-corridor {
+    background: linear-gradient(
+        90deg,
+        rgba(8, 12, 23, 0) calc(50% - 620px),
+        rgba(8, 12, 23, 0.24) calc(50% - 540px),
+        rgba(8, 12, 23, 0.80) calc(50% - 450px),
+        rgba(8, 12, 23, 0.89) calc(50% - 370px),
+        rgba(8, 12, 23, 0.91) 50%,
+        rgba(8, 12, 23, 0.89) calc(50% + 370px),
+        rgba(8, 12, 23, 0.80) calc(50% + 450px),
+        rgba(8, 12, 23, 0.24) calc(50% + 540px),
+        rgba(8, 12, 23, 0) calc(50% + 620px)
+    );
+    opacity: 0;
+    transition: opacity 420ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.workspace.has-conversation .cosmic-welcome-zone,
+.workspace:has(.card-msg) .cosmic-welcome-zone {
+    opacity: 0;
+}
+
+.workspace.has-conversation .cosmic-reading-corridor,
+.workspace:has(.card-msg) .cosmic-reading-corridor {
+    opacity: 1;
+}
+
+/* Layer 4: Subtle purple and teal ambient edge lighting */
+.workspace::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    background:
+        radial-gradient(ellipse 38% 44% at 0% 16%, rgba(167, 139, 250, 0.11), transparent 72%),
+        radial-gradient(ellipse 38% 44% at 100% 84%, rgba(94, 234, 212, 0.08), transparent 72%);
+    pointer-events: none;
+}
+
+/* Mobile / narrow screens: keep reading column cleanly protected while top edge shows subtle cosmos */
+@media (max-width: 960px) {
+    .cosmic-reading-corridor {
+        background:
+            linear-gradient(
+                180deg,
+                rgba(8, 12, 23, 0.56) 0%,
+                rgba(8, 12, 23, 0.84) 110px,
+                rgba(8, 12, 23, 0.88) 100%
+            );
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .cosmic-welcome-zone,
+    .cosmic-reading-corridor {
+        transition: none;
+    }
+}
+
+/* Layer 5: All interactive UI components and text */
 .topbar,
 .params-drawer,
 .feed,
@@ -184,8 +273,8 @@ body {
     justify-content: space-between;
     align-items: center;
     padding: 14px 28px;
-    border-bottom: 1px solid var(--border);
-    background: var(--bg-base);
+    border-bottom: 1px solid var(--border-subtle);
+    background: rgba(8, 12, 23, 0.62);
     backdrop-filter: blur(8px);
 }
 

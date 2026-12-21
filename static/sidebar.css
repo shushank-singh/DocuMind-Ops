@@ -1,4 +1,4 @@
-﻿/* Chat navigation and session actions */
+/* Chat navigation and session actions */
 .rail {
     position: relative;
     width: 264px;
@@ -27,8 +27,8 @@
 .rail-icon { display: inline-flex; }
 .rail-icon:hover, .rail-icon[aria-expanded=true].chat-menu-button,
 .library-links button:hover, #chatActions button:hover {
-    background: var(--bg-elevated);
-    color: var(--text-main);
+    background: rgba(167, 139, 250, 0.12);
+    color: var(--text-primary);
 }
 #collapseRail .icon:last-child, #openSearch { display: none; }
 .rail .btn-primary { min-height: 41px; }

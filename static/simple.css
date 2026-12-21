@@ -27,8 +27,8 @@
     border: 1px solid #28564f;
 }
 .file-download:hover { border-color: var(--teal); }
-.starter:nth-child(5) { --ink: #8cd8e8; --tint: #52d6ff14; }
-.starter:nth-child(6) { --ink: #e8abd6; --tint: #ff8ad414; }
+.starter:nth-child(5) { --ink: #7DD3FC; --tint: rgba(103, 232, 249, 0.11); }
+.starter:nth-child(6) { --ink: #E8ABD6; --tint: rgba(232, 171, 214, 0.11); }
 @media (min-width: 1000px) and (max-height: 830px) {
     .starter { padding-block: 11px; }
     .starter-grid { gap: 9px; }

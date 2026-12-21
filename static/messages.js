@@ -1,8 +1,14 @@
-﻿const feed = document.getElementById('messageFeed');
+const feed = document.getElementById('messageFeed');
+const workspace = document.getElementById('workspace');
 const input = document.getElementById('promptInput');
 const jumpLatest = document.getElementById('jumpLatest');
 const editNotice = document.getElementById('editNotice');
 let savedDraft = null;
+
+function syncConversationState() {
+    if (!workspace) return;
+    workspace.classList.toggle('has-conversation', Boolean(feed?.querySelector('.card-msg')));
+}
 
 function setDraft(text) {
     input.value = text;
@@ -169,6 +175,7 @@ if (feed) {
     for (const article of feed.querySelectorAll(':scope > .card-msg')) {
         prepareMessage(article, article.querySelector('.markdown-body').textContent);
     }
+    syncConversationState();
     const target = /^#message-\d+$/.test(location.hash) && document.getElementById(location.hash.slice(1));
     if (target) target.scrollIntoView({block:'center'});
     else if (!document.getElementById('welcomeStage')) scrollToLatest();
