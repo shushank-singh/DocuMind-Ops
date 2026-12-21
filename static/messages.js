@@ -65,6 +65,7 @@ function prepareMessage(article, text) {
     copy.onclick = () => copyContent(copy, user ? text : readableMessage(text || body.textContent));
     if (user) {
         body.textContent = text;
+        actions.querySelector('.remember-message').onclick = () => openMemoryEditor(text);
         actions.querySelector('.edit-message').onclick = () => {
             if (savedDraft === null) savedDraft = input.value;
             editNotice.hidden = false;

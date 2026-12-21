@@ -12,6 +12,7 @@
     <div class="msg-actions">
         <button type="button" class="message-action copy-message" title="Copy message" aria-label="Copy message">{{ icon('copy') }}{{ icon('check') }}</button>
         {% if role == 'user' %}
+        <button type="button" class="message-action remember-message" title="Save to memory" aria-label="Save to memory">{{ icon('brain') }}</button>
         <button type="button" class="message-action edit-message" title="Edit and resend" aria-label="Edit and resend">{{ icon('pencil') }}</button>
         {% elif latest and not (msg and msg.image) %}
         <form action="/chats/{{ active_chat.id }}/regenerate" method="post" class="regenerate-answer">

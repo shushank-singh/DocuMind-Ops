@@ -10,7 +10,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
@@ -25,6 +25,7 @@ from app.document_answers import answer_documents
 from app.image_service import STYLES, SIZES, ImageUnavailable, generate_image, is_image_request, render_image
 from app.llm_service import llm_service
 from app.memory import build_history
+from app.database import MemoryProfile
 from app.ops_service import rate_limiter, response_cache
 from app.web_search import answer_web
 from app.rag_service import MAX_BYTES, rag_service
@@ -64,6 +65,50 @@ def get_session_id(request: Request) -> tuple[str, bool]:
     if sid and re.fullmatch(r"[0-9a-f]{32}", sid):
         return sid, False
     return uuid.uuid4().hex, True
+
+
+class Profile(BaseModel):
+    enabled: bool = False
+    name: str = Field("", max_length=80)
+    preferences: str = Field("", max_length=400)
+    goals: str = Field("", max_length=400)
+    notes: str = Field("", max_length=1200)
+
+
+def profile_context(db, sid):
+    row = db.get(MemoryProfile, sid)
+    if not row or not row.enabled:
+        return {}
+    return {key: getattr(row, key) for key in ("name", "preferences", "goals", "notes")
+            if getattr(row, key)}
+
+
+@app.get("/api/memory")
+def read_memory(request: Request, db: Session = Depends(get_db)):
+    sid, _ = get_session_id(request)
+    row = db.get(MemoryProfile, sid)
+    profile = Profile.model_validate(row, from_attributes=True) if row else Profile()
+    return JSONResponse(profile.model_dump(), headers={"Cache-Control": "private, no-store"})
+
+
+@app.put("/api/memory")
+def save_memory(request: Request, profile: Profile, db: Session = Depends(get_db)):
+    sid, is_new = get_session_id(request)
+    values = {k: v.strip() if isinstance(v, str) else v for k, v in profile.model_dump().items()}
+    db.merge(MemoryProfile(session_id=sid, **values))
+    db.commit()
+    response = Response(status_code=204)
+    if is_new:
+        response.set_cookie(SESSION_COOKIE, sid, httponly=True, max_age=2592000, samesite="lax")
+    return response
+
+
+@app.delete("/api/memory", status_code=204)
+def clear_memory(request: Request, db: Session = Depends(get_db)):
+    sid, _ = get_session_id(request)
+    db.query(MemoryProfile).filter_by(session_id=sid).delete()
+    db.commit()
+    return Response(status_code=204)
 
 
 @app.api_route("/", methods=["GET", "HEAD"], response_class=HTMLResponse)
@@ -271,6 +316,7 @@ def regenerate_last(
         else:
             history.append({"role": "user", "content": messages[-1].content})
             result = llm_service.generate_reply(history=history, response_mode=saved_mode or "general",
+                                                profile=profile_context(db, sid),
                                                 allow_math=use_calculator(messages[-1].content, saved_mode or "general"), **options)
         if previous is not None:
             db.delete(previous)
@@ -393,11 +439,13 @@ def send_message(
             selected = choose_mode(clean_text, response_mode, previous.name if previous else None)
             resolved_mode = selected
             calculate = use_calculator(clean_text, selected)
+            profile = profile_context(db, sid)
             if ("application/x-ndjson" in request.headers.get("accept", "")
                     and not calculate):
                 bind = db.get_bind()
                 db.rollback()  # Release the database while the model is writing.
                 response = stream_chat(bind, sid, chat_id, history, start_time, response_mode=selected,
+                                       profile=profile,
                                        temperature=temperature, top_p=top_p, max_new_tokens=max_new_tokens)
                 if is_new:
                     response.set_cookie(SESSION_COOKIE, sid, httponly=True, max_age=2592000, samesite="lax")
@@ -406,6 +454,7 @@ def send_message(
             result = llm_service.generate_reply(
                 history=history,
                 response_mode=selected, allow_math=calculate,
+                profile=profile,
                 temperature=temperature,
                 top_p=top_p,
                 max_new_tokens=max_new_tokens,
@@ -479,7 +528,7 @@ def api_ask_options():
 
 
 @app.post("/api/ask")
-def api_ask(request: Request, body: AskRequest):
+def api_ask(request: Request, body: AskRequest, db: Session = Depends(get_db)):
     """Public JSON API endpoint so external apps (like Learning Platform) can use DocuMind Ops."""
     client_ip = request.client.host if request.client else "unknown"
     if not rate_limiter.allow(client_ip):
@@ -504,17 +553,20 @@ def api_ask(request: Request, body: AskRequest):
         return {"answer": result["reply"], "reply": result["reply"], "cached": False,
                 "response_mode": selected, "sources": result["sources"]}
     key = (sid, clean_q, body.temperature, body.max_new_tokens, selected)
-    cached = response_cache.get(key)
+    profile = profile_context(db, sid)
+    cached = None if profile else response_cache.get(key)
     if cached is not None:
         return JSONResponse({"answer": cached["reply"], "reply": cached["reply"], "cached": True, "response_mode": selected})
 
     result = llm_service.generate_reply(
         history=[{"role": "user", "content": clean_q}],
         response_mode=selected, allow_math=use_calculator(clean_q, selected),
+        profile=profile,
         temperature=body.temperature,
         max_new_tokens=body.max_new_tokens,
     )
-    response_cache.set(key, result)
+    if not profile:
+        response_cache.set(key, result)
     response = JSONResponse({"answer": result["reply"], "reply": result["reply"], "cached": False, "response_mode": selected})
     if is_new:
         response.set_cookie(SESSION_COOKIE, sid, httponly=True, samesite="lax")

@@ -71,6 +71,7 @@ class StreamingTests(unittest.TestCase):
                                 headers={"Accept": "application/x-ndjson, application/json"})
 
     def test_stream_and_save(self):
+        self.client.put("/api/memory", json={"enabled": True, "preferences": "Use short examples"})
         chunks = ["Light ", "travels.\n", "💡"]
         events = [{"choices": [{"delta": {"content": text}}]} for text in chunks]
         events.append({"choices": [], "x_groq": {"usage": {"completion_tokens": 4}}})
@@ -83,6 +84,10 @@ class StreamingTests(unittest.TestCase):
                 patch("urllib.request.urlopen", return_value=provider) as call:
             response = self.ask()
         self.assertTrue(json.loads(call.call_args.args[0].data)["stream"])
+        prompt = json.loads(call.call_args.args[0].data)["messages"][-1]
+        self.assertEqual(prompt["role"], "user")
+        self.assertIn("Use short examples", prompt["content"])
+        self.assertTrue(prompt["content"].endswith("Explain light"))
         self.assertIn("Teach the idea", json.loads(call.call_args.args[0].data)["messages"][0]["content"])
         records = [json.loads(line) for line in response.text.splitlines()]
         self.assertEqual([r["delta"] for r in records[:-1]], chunks)
@@ -91,6 +96,7 @@ class StreamingTests(unittest.TestCase):
         self.assertIn("Light", self.client.get("/").text)
         with self.session() as db:
             self.assertEqual(db.query(Message).count(), 2)
+            self.assertEqual(db.query(Message).filter_by(role="user").one().content, "Explain light")
             self.assertEqual(db.query(RequestLog).one().output_tokens, 4)
 
     def test_interrupted(self):

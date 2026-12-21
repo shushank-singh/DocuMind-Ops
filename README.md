@@ -4,6 +4,13 @@ An end-to-end **Enterprise AI Knowledge, Agent & LLMOps Platform** built with **
 
 ## Architecture & Features
 
+- **Memory and personalization**
+  - Open **Memory** in the sidebar, enable personalization, enter your preferences and goals, and save. The brain icon on a user message opens a draft note for review. Only explicit saves update your profile.
+  - Start a new Chat in the same browser to try it. For example, save "I am learning Python and prefer short examples" and ask "Explain loops in my preferred language."
+  - Regular Chat and same-session `/api/ask` send enabled profile fields to the configured model. Personalized answers bypass the response cache. Web search, document queries, image generation and agent tools receive no extra profile fields.
+  - Uncheck personalization and save to pause it. **Clear memory** removes the profile from the database. Existing transcripts remain and may still contain details from earlier replies.
+  - Access depends on the existing 30-day browser cookie. Clearing cookies or switching devices loses access without deleting the database row. Use persistent database storage to survive redeploys. Anyone sharing the browser session can view the profile.
+
 - **Live web search (`app/web_search.py`)**
   - Set `TAVILY_API_KEY` in the server environment and restart. On Render, add it under Environment and redeploy. Keep your existing model settings.
   - In Chat, change Auto to **Web search**. For the API, POST `{"question":"What changed in the latest Python release?", "response_mode":"web"}` to `/api/ask`.

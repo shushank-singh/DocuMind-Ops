@@ -164,6 +164,41 @@ class MemoryTests(unittest.TestCase):
             response = client.post("/api/ask", json={"question": "Hello"})
             self.assertFalse(response.json()["cached"])
 
+    def test_profile_across_chats(self):
+        profile = {"enabled": True, "name": "Mira", "goals": "Learn Python"}
+        self.assertEqual(self.a.put("/api/memory", json=profile).status_code, 204)
+        self.assertEqual(self.a.get("/api/memory").json()["name"], "Mira")
+        self.assertFalse(self.b.get("/api/memory").json()["enabled"])
+        self.b.delete("/api/memory")
+        first = self.send(self.a, "Hello")
+        second = self.send(self.a, "What should I study?")
+        self.assertNotEqual(first, second)
+        self.assertEqual(self.model.call_args.kwargs["profile"]["goals"], "Learn Python")
+        self.a.post(f"/chats/{second}/regenerate", follow_redirects=False)
+        self.assertEqual(self.model.call_args.kwargs["profile"]["name"], "Mira")
+        self.send(self.b, "Hello")
+        self.assertEqual(self.model.call_args.kwargs["profile"], {})
+        self.a.put("/api/memory", json=dict(profile, enabled=False))
+        self.send(self.a, "Hello")
+        self.assertEqual(self.model.call_args.kwargs["profile"], {})
+        self.assertEqual(self.a.get("/api/memory").json()["name"], "Mira")
+        self.a.delete("/api/memory")
+        self.assertEqual(self.a.get("/api/memory").json()["name"], "")
+        self.assertEqual(self.a.put("/api/memory", json={"notes": "x"*1201}).status_code, 422)
+
+    def test_profile_cache_and_search(self):
+        def ask():
+            return self.a.post("/api/ask", json={"question": "Hi"}).json()
+        ask()
+        self.a.put("/api/memory", json={"enabled": True, "notes": "private"})
+        self.assertFalse(ask()["cached"])
+        self.assertEqual(self.model.call_args.kwargs["profile"], {"notes": "private"})
+        with patch("app.main.answer_web", return_value={"reply": "ok", "sources": []}) as web:
+            self.a.post("/api/ask", json={"question": "news", "response_mode": "web"})
+            self.assertNotIn("private", str(web.call_args))
+        self.a.delete("/api/memory")
+        self.assertTrue(ask()["cached"])
+
     def test_long_chat(self):
         messages = [SimpleNamespace(role=role, content=f"turn {n}: " + "x" * 400)
                     for n in range(50) for role in ("user", "assistant")]

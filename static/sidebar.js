@@ -253,7 +253,7 @@ for (const button of rail.querySelectorAll('[data-library]')) {
 }
 
 document.addEventListener('keydown', event => {
-    if (chatDialog.open) return;
+    if (chatDialog.open || document.getElementById('memoryDialog').open) return;
     if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
         event.preventDefault();
         focusSearch();

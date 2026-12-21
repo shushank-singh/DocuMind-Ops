@@ -18,6 +18,7 @@
     <div class="library-links">
         <button type="button" data-library="images" title="Image library">{{ icon('images') }}<span>Image library</span></button>
         <button type="button" data-library="documents" title="Documents">{{ icon('folder-open') }}<span>Documents</span></button>
+        <button type="button" id="openMemory" title="Memory and personalization" aria-haspopup="dialog">{{ icon('brain') }}<span>Memory</span></button>
     </div>
     <nav class="session-list" id="sessionList" aria-label="Chat history">
         {% for chat in conversations %}
@@ -38,6 +39,26 @@
         <button type="button" data-action="delete">{{ icon('trash-2') }} Delete</button>
     </div>
 </aside>
+
+<dialog id="memoryDialog" aria-labelledby="memoryTitle">
+    <form id="memoryForm" autocomplete="off">
+        <header><h2 id="memoryTitle">Memory</h2>
+            <button type="button" class="rail-icon" title="Close" onclick="this.closest('dialog').close()">{{ icon('x') }}</button>
+        </header>
+        <label class="memory-toggle"><input type="checkbox" name="enabled"> Personalize replies across chats</label>
+        <p>Only details you save here are stored in your profile on the server for this browser session. When enabled, Chat sends them to the model. Leave out secrets.</p>
+        <label>What should I call you?<input name="name" maxlength="80" placeholder="Preferred name"></label>
+        <label>Response preferences<textarea name="preferences" rows="2" maxlength="400" placeholder="Use simple English and short Python examples"></textarea></label>
+        <label>Goals<textarea name="goals" rows="2" maxlength="400" placeholder="Prepare for a machine learning interview"></textarea></label>
+        <label>Saved notes<textarea name="notes" rows="4" maxlength="1200" placeholder="Use the brain icon on your messages to add a note"></textarea></label>
+        <p id="memoryError" role="alert"></p>
+        <footer>
+            <button type="button" class="btn-ghost btn-danger-ghost" id="clearMemory">Clear memory</button>
+            <button type="submit" class="btn-primary">Save</button>
+        </footer>
+    </form>
+</dialog>
+<script defer src="/static/memory.js"></script>
 
 <dialog id="chatDialog" aria-labelledby="chatDialogTitle">
     <form id="chatDialogForm">

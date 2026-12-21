@@ -13,6 +13,16 @@ SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 Base = declarative_base()
 
 
+class MemoryProfile(Base):
+    __tablename__ = "memory_profiles"
+    session_id = Column(String(64), primary_key=True)
+    enabled = Column(Boolean, nullable=False)
+    name = Column(String(80), nullable=False)
+    preferences = Column(Text, nullable=False)
+    goals = Column(Text, nullable=False)
+    notes = Column(Text, nullable=False)
+
+
 class Conversation(Base):
     __tablename__ = "conversations"
 
