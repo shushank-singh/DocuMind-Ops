@@ -4,12 +4,16 @@ let preferredStyle = 'auto';
 
 function updateToolLabel() {
     const selected = document.querySelector('[data-tool="' + toolSelection + '"]');
-    const label = selected.querySelector('span').textContent;
+    if (!selected) return;
+    const labelEl = selected.querySelector('strong') || selected.querySelector('span');
+    const label = labelEl.textContent;
     document.getElementById('styleLabel').textContent = toolSelection === 'auto' ? 'Tools' : label;
     document.getElementById('responsePicker').title = 'Tools · ' + label;
     document.getElementById('fileFormat').hidden = toolSelection !== 'export';
     for (const button of document.querySelectorAll('[data-tool]')) {
-        button.setAttribute('aria-pressed', String(button === selected));
+        const active = button === selected;
+        button.setAttribute('aria-pressed', String(active));
+        button.setAttribute('aria-checked', String(active));
     }
 }
 

@@ -2,17 +2,50 @@
     <input id="fileInput" type="file" name="file" multiple accept=".pdf,.txt,.md" hidden>
     <button type="button" class="btn-attach" title="Add PDF, text or Markdown files" aria-label="Add files">{{ icon('plus') }}</button>
     <button type="button" id="responsePicker" class="tool-chip" aria-controls="chatPanel" aria-expanded="false">{{ icon('sparkles') }} <span id="styleLabel">Tools</span> {{ icon('chevron-down') }}</button>
-    <div class="composer-panel" id="chatPanel" hidden>
-        {% for value, glyph, label in [
-            ('auto','sparkles','Automatic'), ('general','messages-square','Just chat'),
-            ('image','image','Create an image'), ('web','globe','Search the web'),
-            ('rag','files','Ask about files'), ('export','download','Create a file'),
-            ('coding','code-xml','Write code'), ('learning','brain','Learn something'),
-            ('creative','pencil','Help me write'), ('math','sliders-horizontal','Solve math'),
-            ('agent','bot','Complete a task'), ('interview','user-round','Practice an interview'),
-            ('research','search','Explore a topic')] %}
-        <button type="button" data-tool="{{ value }}" aria-pressed="false">{{ icon(glyph) }}<span>{{ label }}</span>{{ icon('check') }}</button>
-        {% endfor %}
+    <div class="composer-panel tools-menu" id="chatPanel" role="menu" aria-label="DocuMind tools" hidden>
+        <div class="tools-search-wrap">
+            {{ icon('search') }}
+            <input type="search" id="toolSearch" placeholder="Filter tools…" aria-label="Filter tools" autocomplete="off">
+        </div>
+        <div class="tools-groups" id="toolsGroups">
+            {% for group_label, items in [
+                ('General', [
+                    ('auto','sparkles','Automatic','Pick the right tool'),
+                    ('general','messages-square','Just chat','Direct conversation')
+                ]),
+                ('Create & Code', [
+                    ('coding','code-xml','Write code','Build & debug'),
+                    ('image','image','Create an image','Generate artwork'),
+                    ('export','download','Create a file','PDF, DOCX, XLSX…'),
+                    ('rag','files','Ask about files','Cite uploaded docs')
+                ]),
+                ('Search & Tasks', [
+                    ('web','globe','Search the web','Live web answers'),
+                    ('research','search','Explore a topic','In-depth analysis'),
+                    ('agent','bot','Complete a task','Multi-step tools')
+                ]),
+                ('Learn & Write', [
+                    ('learning','brain','Learn something','Guided explanations'),
+                    ('creative','pencil','Help me write','Drafts & editing'),
+                    ('math','sliders-horizontal','Solve math','Step-by-step math'),
+                    ('interview','user-round','Practice an interview','Mock Q&A')
+                ])
+            ] %}
+            <section class="tools-group" data-group="{{ group_label }}">
+                <div class="tools-group-label">{{ group_label }}</div>
+                <div class="tools-group-items">
+                    {% for value, glyph, label, desc in items %}
+                    <button type="button" role="menuitemradio" data-tool="{{ value }}" data-desc="{{ desc }}" aria-checked="false" aria-pressed="false">
+                        <span class="tool-item-icon">{{ icon(glyph) }}</span>
+                        <span class="tool-item-copy"><strong>{{ label }}</strong><small>{{ desc }}</small></span>
+                        {{ icon('check') }}
+                    </button>
+                    {% endfor %}
+                </div>
+            </section>
+            {% endfor %}
+            <p class="tools-empty" id="toolsEmpty" hidden>No matching tools</p>
+        </div>
     </div>
     <select name="response_mode" id="responseMode" hidden>
         <option value="auto">Automatic</option>

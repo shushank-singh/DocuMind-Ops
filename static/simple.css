@@ -3,9 +3,11 @@
 #moreChat { display: grid; place-items: center; background: transparent; border-color: transparent; width: 40px; height: 40px; padding: 0; }
 #moreChat:hover, #moreChat[aria-expanded=true] { background: var(--bg-card); border-color: var(--border); }
 #chatOptions {
-    position: absolute; right: 0; top: calc(100% + 4px); width: 214px;
-    border: 1px solid var(--border); border-radius: 14px; box-shadow: var(--shadow);
-    background: var(--bg-elevated); padding: 5px;
+    position: absolute; right: 0; top: calc(100% + var(--space-1)); width: 216px;
+    border: 1px solid var(--border-subtle); border-radius: 14px; box-shadow: var(--shadow-elevated);
+    background: rgba(21, 27, 44, 0.96); backdrop-filter: blur(10px); padding: 6px;
+    transform-origin: top right;
+    animation: popIn 180ms var(--ease-out) both;
 }
 #chatOptions button, #chatPanel button {
     border: 0; background: transparent; width: 100%; color: var(--text-main); cursor: pointer;
@@ -13,14 +15,134 @@
 }
 #chatOptions button:hover, #chatPanel button:hover { background: var(--accent-soft); }
 #chatOptions #deleteActive { color: var(--danger); }
-#chatPanel { padding: 6px; gap: 1px; max-height: min(410px, calc(var(--app-height) - 130px)); }
-#chatPanel .icon { color: var(--accent-text); }
-#chatPanel button .icon:last-child { margin-left: auto; visibility: hidden; }
-#chatPanel button[aria-pressed=true] { background: var(--accent-soft); }
-#chatPanel button[aria-pressed=true] .icon:last-child { visibility: visible; }
+#chatPanel {
+    left: 0;
+    bottom: calc(100% + 10px);
+    width: 100%;
+    padding: 10px;
+    max-height: min(460px, calc(var(--app-height) - 190px));
+    background: rgba(14, 19, 34, 0.97);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    border: 1px solid rgba(167, 139, 250, 0.26);
+    box-shadow: var(--shadow-elevated);
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+#chatPanel[hidden] { display: none !important; }
+.tools-search-wrap {
+    position: relative;
+    display: flex;
+    align-items: center;
+    flex: none;
+}
+.tools-search-wrap .icon { position: absolute; left: 11px; width: 15px; height: 15px; color: var(--text-muted); pointer-events: none; }
+#toolSearch {
+    width: 100%;
+    padding: 7px 12px 7px 34px;
+    border-radius: 10px;
+    border: 1px solid var(--border-subtle);
+    background: var(--bg-base);
+    color: var(--text-primary);
+    font-size: .83rem;
+}
+#toolSearch:focus { outline: none; border-color: var(--border-hover); box-shadow: var(--focus-ring); }
+.tools-groups {
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px 12px;
+    align-content: start;
+    padding-right: 2px;
+}
+.tools-group[data-group="General"] { grid-column: 1 / -1; grid-row: 1; }
+.tools-group[data-group="General"] .tools-group-items { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.tools-group[data-group="Create & Code"] { grid-column: 1; grid-row: 2; }
+.tools-group[data-group="Create & Code"] .tools-group-items { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.tools-group[data-group="Learn & Write"] { grid-column: 2; grid-row: 2; }
+.tools-group[data-group="Learn & Write"] .tools-group-items { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.tools-group[data-group="Search & Tasks"] { grid-column: 1 / -1; grid-row: 3; }
+.tools-group[data-group="Search & Tasks"] .tools-group-items { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.tools-group-label {
+    font-size: .65rem;
+    font-weight: 600;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+    padding: 0 6px 3px;
+}
+.tools-group-items { display: grid; grid-template-columns: 1fr; gap: 3px; }
+#chatPanel .tools-group-items button {
+    padding: 6px 7px;
+    gap: 7px;
+    border: 1px solid transparent;
+    border-radius: 10px;
+    text-align: left;
+    transition: background-color var(--duration-fast) var(--ease-out), border-color var(--duration-fast) var(--ease-out);
+}
+#chatPanel .tools-group-items button:hover,
+#chatPanel .tools-group-items button:focus-visible {
+    background: rgba(167, 139, 250, 0.12);
+    border-color: rgba(167, 139, 250, 0.20);
+}
+#chatPanel .tools-group-items button[aria-pressed=true] {
+    background: rgba(167, 139, 250, 0.16);
+    border-color: rgba(167, 139, 250, 0.36);
+}
+.tool-item-icon {
+    display: grid;
+    place-items: center;
+    width: 26px;
+    height: 26px;
+    border-radius: 8px;
+    background: rgba(167, 139, 250, 0.10);
+    color: var(--accent-text);
+    flex: none;
+}
+.tool-item-icon .icon { width: 14px; height: 14px; }
+.tool-item-copy { min-width: 0; flex: 1; display: grid; gap: 0; line-height: 1.25; }
+.tool-item-copy strong { font-size: .79rem; font-weight: 560; color: var(--text-primary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tool-item-copy small { font-size: .67rem; color: var(--text-muted); margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#chatPanel .tools-group-items button > .icon:last-child { width: 14px; height: 14px; margin-left: auto; color: var(--accent-teal); display: none; flex: none; }
+#chatPanel .tools-group-items button[aria-pressed=true] > .icon:last-child { display: block; }
+.tools-empty { grid-column: 1 / -1; text-align: center; color: var(--text-muted); font-size: .84rem; padding: 14px 8px; }
+@media (max-width: 780px) {
+    #chatPanel {
+        left: 0;
+        right: 0;
+        width: 100%;
+        bottom: calc(100% + 8px);
+        padding: 8px;
+        max-height: min(380px, calc(var(--app-height) - 180px));
+    }
+    .tools-groups { grid-template-columns: 1fr; gap: 6px; }
+    .tools-group[data-group="General"],
+    .tools-group[data-group="Search & Tasks"],
+    .tools-group[data-group="Create & Code"],
+    .tools-group[data-group="Learn & Write"] { grid-column: 1; grid-row: auto; }
+    .tools-group[data-group] .tools-group-items { grid-template-columns: 1fr; }
+    #chatPanel .tools-group-items button { padding: 8px 10px; gap: 10px; min-height: 44px; }
+    .tool-item-icon { width: 30px; height: 30px; }
+    .tool-item-copy strong { font-size: .83rem; }
+    .tool-item-copy small { font-size: .71rem; }
+}
 #styleLabel { display: inline; }
 #fileFormat { min-width: 0; padding: 8px; border-radius: 9px; border: 1px solid var(--border); color: inherit; background: var(--bg-base); }
-.accuracy-note { color: var(--text-muted); font-size: .74rem; text-align: center; }
+.accuracy-note {
+    display: block;
+    width: min(100%, var(--reading-width));
+    margin: var(--space-2) auto 0;
+    color: var(--text-muted);
+    font-size: .74rem;
+    line-height: 1.4;
+    text-align: center;
+}
+#openPalette { display: grid; place-items: center; background: transparent; border-color: transparent; width: 40px; height: 40px; padding: 0; }
+#openPalette:hover { background: var(--bg-card); border-color: var(--border); }
 .file-download {
     display: inline-flex; align-items: center; gap: 8px; font-size: .9rem; color: var(--teal);
     text-decoration: none; border-radius: 12px; padding: 12px 16px; background: var(--teal-soft);

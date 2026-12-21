@@ -2,10 +2,10 @@
 .rail {
     position: relative;
     width: 264px;
-    padding: 18px 14px;
-    gap: 12px;
+    padding: var(--space-4) var(--space-3);
+    gap: var(--space-3);
     flex-shrink: 0;
-    transition: width .18s ease;
+    transition: width 220ms var(--ease-out);
 }
 .rail [hidden], #chatActions button[hidden], #chatDialog [hidden] { display: none; }
 .rail .brand { gap: 8px; margin: 0 2px 10px; }
@@ -25,6 +25,7 @@
     flex: none;
 }
 .rail-icon { display: inline-flex; }
+.rail-icon .icon { width: 18px; height: 18px; }
 .rail-icon:hover, .rail-icon[aria-expanded=true].chat-menu-button,
 .library-links button:hover, #chatActions button:hover {
     background: rgba(167, 139, 250, 0.12);
@@ -47,14 +48,17 @@
     display: flex;
     width: 100%;
     align-items: center;
-    gap: 11px;
-    padding: 10px 12px;
+    gap: var(--space-3);
+    padding: var(--space-2) var(--space-3);
+    min-height: 40px;
     font-size: .86rem;
     font-weight: 500;
+    transition: background-color var(--duration-fast) var(--ease-out), color var(--duration-fast) var(--ease-out);
 }
-.library-links button { color: var(--text-main); }
-.library-links .icon { color: var(--accent-text); }
-.library-links button + button .icon { color: var(--teal); }
+.library-links button { color: var(--text-body); }
+.library-links button:hover { color: var(--text-primary); }
+.library-links .icon { color: var(--accent-purple); width: 18px; height: 18px; }
+.library-links button + button .icon { color: var(--accent-teal); }
 .session-list { gap: 12px; scrollbar-width: thin; scrollbar-color: var(--border) transparent; }
 .session-list h2 {
     padding: 6px 12px 8px;
@@ -68,9 +72,10 @@
 .session-row[data-pinned=true] .session-link .icon:first-child,
 .session-row[data-pinned=false] .session-link .icon:nth-child(2) { display: none; }
 .session-row[data-pinned=true] .session-link .icon { color: var(--accent-text); }
-.session-row.active .session-link { font-weight: 500; }
+.session-row.active .session-link { font-weight: 550; color: var(--text-primary); }
+.session-link span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .session-link:focus-visible { outline-offset: -2px; border-radius: 6px; }
-.chat-menu-button { width: 28px; height: 28px; }
+.chat-menu-button { width: 28px; height: 28px; flex: none; }
 @media (hover:hover) and (pointer:fine) {
     .session-row:not(:hover,:focus-within,.active) .chat-menu-button[aria-expanded=false] { opacity: 0; }
 }
@@ -140,13 +145,37 @@
 #libraryItems img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 7px; }
 
 @media (min-width:961px) {
-    .rail.collapsed { width: 70px; align-items: center; }
+    .rail.collapsed { width: 72px; align-items: center; padding-inline: var(--space-3); }
     .collapsed :is(.brand h1, .btn-primary span, .library-links span, .session-list, .search-field),
     .collapsed #collapseRail .icon:first-child { display: none; }
     .collapsed .brand { flex-direction: column; margin-bottom: 0; }
     .collapsed #collapseRail .icon:last-child, .collapsed #openSearch { display: inline-flex; }
     .collapsed .btn-primary, .collapsed .library-links button, .collapsed #openSearch {
+        position: relative;
         width: 40px; height: 40px; padding: 0; justify-content: center;
+    }
+    .collapsed :is(.btn-primary, .library-links button, #openSearch)[title]::after {
+        content: attr(title);
+        position: absolute;
+        left: calc(100% + 10px);
+        top: 50%;
+        transform: translateY(-50%) translateX(-4px);
+        padding: 5px 10px;
+        border-radius: 8px;
+        background: var(--bg-elevated);
+        border: 1px solid var(--border-subtle);
+        color: var(--text-primary);
+        font: 500 .74rem/1.2 var(--font-ui);
+        white-space: nowrap;
+        box-shadow: var(--shadow);
+        opacity: 0;
+        pointer-events: none;
+        z-index: 20;
+        transition: opacity var(--duration-fast) var(--ease-out), transform var(--duration-fast) var(--ease-out);
+    }
+    .collapsed :is(.btn-primary, .library-links button, #openSearch)[title]:is(:hover,:focus-visible)::after {
+        opacity: 1;
+        transform: translateY(-50%) translateX(0);
     }
 }
 @media (max-width:960px) {

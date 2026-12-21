@@ -7,19 +7,33 @@
     <meta name="theme-color" content="#080C17">
     <link rel="icon" href="/static/mark.svg" type="image/svg+xml">
     <link rel="preload" href="/static/fonts/inter.woff2" as="font" type="font/woff2" crossorigin>
-    <link rel="stylesheet" href="/static/design.css?v=6">
-    <link rel="stylesheet" href="/static/style.css?v=6">
-    <link rel="stylesheet" href="/static/sidebar.css?v=6">
-    <link rel="stylesheet" href="/static/welcome.css?v=6">
-    <link rel="stylesheet" href="/static/messages.css?v=6">
-    <link rel="stylesheet" href="/static/composer.css?v=6">
-    <link rel="stylesheet" href="/static/documents.css?v=6">
-    <link rel="stylesheet" href="/static/images.css?v=6">
-    <link rel="stylesheet" href="/static/feedback.css?v=6">
-    <link rel="stylesheet" href="/static/settings.css?v=6">
-    <link rel="stylesheet" href="/static/responsive.css?v=6">
-    <link rel="stylesheet" href="/static/simple.css?v=6">
-    <script defer src="/static/sidebar.js"></script>
+    <script>
+        try {
+            const p = JSON.parse(localStorage.getItem('documind.preferences.v1') || '{}');
+            const r = document.documentElement;
+            if (['cosmic', 'aurora', 'midnight', 'nebula'].includes(p.theme)) r.dataset.theme = p.theme;
+            if (['compact', 'comfortable', 'wide'].includes(p.readingWidth)) r.dataset.readingWidth = p.readingWidth;
+            if (['normal', 'compact'].includes(p.spacing)) r.dataset.spacing = p.spacing;
+            if (['violet', 'ocean', 'mint'].includes(p.accent)) r.dataset.accent = p.accent;
+            if (['system', 'reduce'].includes(p.motion)) r.dataset.motion = p.motion;
+            if (p.bgIntensity !== undefined) r.style.setProperty('--bg-intensity', String(Math.min(100, Math.max(0, Number(p.bgIntensity))) / 100));
+            if (p.fontSize !== undefined) r.style.setProperty('--assistant-font-size', Math.min(22, Math.max(14, Number(p.fontSize))) + 'px');
+        } catch {}
+    </script>
+    <link rel="stylesheet" href="/static/design.css?v=8">
+    <link rel="stylesheet" href="/static/style.css?v=8">
+    <link rel="stylesheet" href="/static/sidebar.css?v=8">
+    <link rel="stylesheet" href="/static/welcome.css?v=8">
+    <link rel="stylesheet" href="/static/messages.css?v=8">
+    <link rel="stylesheet" href="/static/composer.css?v=8">
+    <link rel="stylesheet" href="/static/documents.css?v=8">
+    <link rel="stylesheet" href="/static/images.css?v=8">
+    <link rel="stylesheet" href="/static/feedback.css?v=8">
+    <link rel="stylesheet" href="/static/settings.css?v=8">
+    <link rel="stylesheet" href="/static/responsive.css?v=8">
+    <link rel="stylesheet" href="/static/simple.css?v=13">
+    <link rel="stylesheet" href="/static/palette.css?v=10">
+    <script defer src="/static/sidebar.js?v=8"></script>
     <script src="/static/vendor/marked.umd.js"></script>
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.22/dist/katex.min.css">
     <script src="https://cdn.jsdelivr.net/npm/katex@0.16.22/dist/katex.min.js"></script>
@@ -52,6 +66,7 @@
                         <h2>{{ active_chat.title }}</h2>
                     </div>
                     <div class="topbar-actions">
+                        <button type="button" id="openPalette" class="btn-ghost" title="Command palette (Ctrl+Shift+K)" aria-label="Command palette" aria-keyshortcuts="Control+Shift+K Meta+Shift+K">{{ icon('search') }}</button>
                         <button type="button" id="moreChat" class="btn-ghost" aria-label="Chat options" aria-expanded="false" aria-controls="chatOptions">{{ icon('ellipsis') }}</button>
                         <div id="chatOptions" hidden>
                             <button type="button" id="paramsButton" aria-controls="paramsDrawer" aria-expanded="false">{{ icon('sliders-horizontal') }} Advanced settings</button>
@@ -104,10 +119,11 @@
     <template id="downloadIcon">{{ icon('download') }}</template>
     <template id="refreshIcon">{{ icon('refresh-cw') }}</template>
     {% include 'gallery.html' %}
-    <script defer src="/static/images.js"></script>
-    <script src="/static/messages.js?v=6"></script>
-    <script src="/static/feedback.js"></script>
-    <script src="/static/tools.js"></script>
+    {% include 'command_palette.html' %}
+    <script defer src="/static/images.js?v=8"></script>
+    <script src="/static/messages.js?v=8"></script>
+    <script src="/static/feedback.js?v=8"></script>
+    <script src="/static/tools.js?v=8"></script>
     <script>
         if (input) {
             input.addEventListener('input', () => {
@@ -358,9 +374,10 @@
         });
 
     </script>
-    <script src="/static/documents.js"></script>
-    <script src="/static/composer.js"></script>
-    <script src="/static/settings.js"></script>
-    <script defer src="/static/viewport.js"></script>
+    <script src="/static/documents.js?v=8"></script>
+    <script src="/static/composer.js?v=10"></script>
+    <script src="/static/settings.js?v=8"></script>
+    <script defer src="/static/palette.js?v=8"></script>
+    <script defer src="/static/viewport.js?v=8"></script>
 </body>
 </html>

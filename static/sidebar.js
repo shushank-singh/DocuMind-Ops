@@ -1,4 +1,4 @@
-﻿const rail = document.getElementById('sidebarRail');
+const rail = document.getElementById('sidebarRail');
 const compactScreen = matchMedia('(max-width: 960px)');
 const collapse = document.getElementById('collapseRail');
 const search = document.getElementById('chatSearch');
@@ -24,7 +24,9 @@ function toggleSidebar(open) {
     rail.inert = mobile && !open;
     document.querySelector('.workspace').inert = mobile && open;
     document.getElementById('railBackdrop').classList.toggle('open', mobile && open);
-    collapse.title = collapsed ? 'Expand sidebar' : 'Collapse sidebar';
+    const label = collapsed ? 'Expand sidebar' : 'Collapse sidebar';
+    collapse.title = label;
+    collapse.setAttribute('aria-label', label);
     collapse.setAttribute('aria-expanded', String(!collapsed));
     if (mobile && (open || wasOpen)) {
         document.querySelector(open ? '.btn-close-rail' : '.btn-menu')?.focus({preventScroll:true});

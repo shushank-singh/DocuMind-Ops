@@ -1,11 +1,11 @@
-﻿<aside class="rail" id="sidebarRail" aria-label="Chat sidebar">
+<aside class="rail" id="sidebarRail" aria-label="Chat sidebar">
     <div class="brand">
         <img class="brand-mark" src="/static/mark.svg" alt="" width="36" height="36">
         <h1>DocuMind</h1>
-        <button type="button" class="rail-icon" id="collapseRail" aria-controls="sidebarRail" aria-expanded="true" title="Collapse sidebar">
+        <button type="button" class="rail-icon" id="collapseRail" aria-controls="sidebarRail" aria-expanded="true" aria-label="Collapse sidebar" title="Collapse sidebar">
             {{ icon('panel-left-close') }}{{ icon('panel-left-open') }}
         </button>
-        <button type="button" class="btn-close-rail" onclick="toggleSidebar(false)" title="Close menu">{{ icon('x') }}</button>
+        <button type="button" class="btn-close-rail" onclick="toggleSidebar(false)" aria-label="Close menu" title="Close menu">{{ icon('x') }}</button>
     </div>
     <form action="/chats/new" method="post">
         <button type="submit" class="btn-primary" title="New chat" aria-label="New chat">{{ icon('plus') }}<span>New chat</span></button>
@@ -14,7 +14,7 @@
         <input type="search" id="chatSearch" class="search-input" aria-label="Search chats" placeholder="Search chats" aria-keyshortcuts="Control+k Meta+k">
         <kbd>Ctrl K</kbd>
     </label>
-    <button type="button" class="rail-icon" id="openSearch" title="Search chats (Ctrl+K)">{{ icon('search') }}</button>
+    <button type="button" class="rail-icon" id="openSearch" aria-label="Search chats (Ctrl+K)" title="Search chats (Ctrl+K)">{{ icon('search') }}</button>
     <div class="library-links">
         <button type="button" data-gallery title="Images" aria-haspopup="dialog">{{ icon('images') }}<span>Images</span></button>
         <button type="button" data-library="documents" title="My files">{{ icon('folder-open') }}<span>My files</span></button>

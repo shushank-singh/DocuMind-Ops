@@ -4,15 +4,50 @@
         <button type="button" class="rail-icon" aria-label="Close settings" onclick="this.closest('dialog').close()">{{ icon('x') }}</button>
     </header>
     <div class="settings-nav" role="group" aria-label="Settings sections">
-        <button type="button" aria-pressed="true" aria-controls="preferences">{{ icon('sliders-horizontal') }} Preferences</button>
+        <button type="button" aria-pressed="true" aria-controls="preferences">{{ icon('sliders-horizontal') }} Appearance</button>
         <button type="button" aria-pressed="false" aria-controls="usagePanel">{{ icon('activity') }} My usage</button>
         <button type="button" id="settingsMemory" aria-haspopup="dialog">{{ icon('brain') }} Personalization</button>
     </div>
     <form id="preferences">
-        <h3>Reading &amp; appearance</h3>
+        <h3>Theme</h3>
+        <div class="theme-grid" role="radiogroup" aria-label="Visual theme">
+            <label class="theme-card" data-swatch="cosmic">
+                <input type="radio" name="theme" value="cosmic" checked>
+                <span class="theme-preview"></span>
+                <strong>Cosmic</strong>
+                <small>Original particles</small>
+            </label>
+            <label class="theme-card" data-swatch="aurora">
+                <input type="radio" name="theme" value="aurora">
+                <span class="theme-preview"></span>
+                <strong>Aurora</strong>
+                <small>Teal &amp; violet</small>
+            </label>
+            <label class="theme-card" data-swatch="midnight">
+                <input type="radio" name="theme" value="midnight">
+                <span class="theme-preview"></span>
+                <strong>Midnight</strong>
+                <small>Minimal dark</small>
+            </label>
+            <label class="theme-card" data-swatch="nebula">
+                <input type="radio" name="theme" value="nebula">
+                <span class="theme-preview"></span>
+                <strong>Nebula</strong>
+                <small>Deep purple</small>
+            </label>
+        </div>
+        <h3>Reading &amp; layout</h3>
         <div class="preference-grid">
-            <label>Text size
-                <select name="size"><option value="small">Small</option><option value="regular" selected>Regular</option><option value="large">Large</option></select>
+            <label class="range-field">
+                <span class="range-head">Background intensity <output id="bgIntensityOut">100%</output></span>
+                <input type="range" name="bgIntensity" min="0" max="100" step="5" value="100">
+            </label>
+            <label class="range-field">
+                <span class="range-head">Response font size <output id="fontSizeOut">16px</output></span>
+                <input type="range" name="fontSize" min="14" max="22" step="1" value="16">
+            </label>
+            <label>Reading width
+                <select name="readingWidth"><option value="compact">Compact (680px)</option><option value="comfortable" selected>Comfortable (820px)</option><option value="wide">Wide (960px)</option></select>
             </label>
             <label>Message spacing
                 <select name="spacing"><option value="normal">Comfortable</option><option value="compact">Compact</option></select>
@@ -20,8 +55,8 @@
             <label>Accent color
                 <select name="accent"><option value="violet">Violet</option><option value="ocean">Ocean</option><option value="mint">Mint</option></select>
             </label>
-            <label>Animations
-                <select name="motion"><option value="system">Follow system</option><option value="reduce">Reduce motion</option></select>
+            <label>Decorative animations
+                <select name="motion"><option value="system">Follow system</option><option value="reduce">Disabled</option></select>
             </label>
         </div>
         <h3>Chat defaults</h3>
@@ -40,9 +75,9 @@
                 <select name="enter"><option value="send">Enter</option><option value="newline">Ctrl / ⌘ + Enter</option></select>
             </label>
         </div>
-        <p>Settings apply in this browser. Use Personalization for your name, goals and response preferences.</p>
+        <p>Changes preview live and save in this browser. Reading contrast remains protected across all themes.</p>
         <footer>
-            <button type="reset" class="btn-ghost">Reset defaults</button>
+            <button type="reset" class="btn-ghost">Reset appearance</button>
             <button type="submit" class="btn-primary">Save changes</button>
         </footer>
     </form>

@@ -1,15 +1,16 @@
 .welcome-stage {
     margin: auto;
-    width: min(100%, 690px);
+    width: min(100%, 700px);
+    padding: var(--space-3) 0;
     text-align: center;
-    animation: riseIn .35s ease-out both;
+    animation: riseIn 240ms var(--ease-out) both;
 }
 .welcome-art {
     display: grid;
     place-items: center;
     position: relative;
-    height: clamp(84px, 15vh, 128px);
-    margin-bottom: 12px;
+    height: clamp(72px, 13vh, 112px);
+    margin-bottom: var(--space-3);
 }
 .welcome-art::before {
     content: "";
@@ -40,14 +41,14 @@
 }
 .welcome-sub {
     color: var(--text-secondary);
-    margin: 14px auto 34px;
+    margin: var(--space-3) auto var(--space-6);
     font-size: .98rem;
     line-height: 1.55;
 }
 .starter-grid {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 12px;
+    gap: var(--space-3);
 }
 .starter {
     --tint: rgba(167, 139, 250, 0.14);
@@ -55,17 +56,17 @@
     display: grid;
     grid-template-columns: auto minmax(0, 1fr) auto;
     align-items: center;
-    gap: 14px;
+    gap: var(--space-3);
     text-align: left;
     background:
-        linear-gradient(125deg, var(--tint) 0%, rgba(21, 27, 44, 0.72) 52%, rgba(11, 16, 30, 0.80) 100%);
+        linear-gradient(125deg, var(--tint) 0%, rgba(15, 20, 36, 0.84) 48%, rgba(11, 16, 30, 0.90) 100%);
     color: var(--text-primary);
-    border: 1px solid rgba(167, 139, 250, 0.18);
+    border: 1px solid rgba(167, 139, 250, 0.20);
     border-radius: var(--radius-card);
-    padding: 18px 16px;
+    padding: var(--space-4);
     cursor: pointer;
-    box-shadow: 0 4px 18px rgba(4, 7, 16, 0.34), inset 0 1px rgba(255, 255, 255, 0.04);
-    transition: transform .18s ease, border-color .18s ease, background-color .18s ease, box-shadow .18s ease;
+    box-shadow: 0 4px 18px rgba(4, 7, 16, 0.36), inset 0 1px rgba(255, 255, 255, 0.04);
+    transition: transform var(--duration-normal) var(--ease-out), border-color var(--duration-normal) var(--ease-out), background-color var(--duration-normal) var(--ease-out), box-shadow var(--duration-normal) var(--ease-out);
 }
 .starter:nth-child(2) { --ink: #ffb396; --tint: rgba(255, 140, 96, 0.12); }
 .starter:nth-child(3) { --ink: var(--accent-teal); --tint: rgba(94, 234, 212, 0.12); }

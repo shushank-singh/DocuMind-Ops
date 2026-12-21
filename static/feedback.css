@@ -45,7 +45,7 @@
 .task-dots i:nth-child(2) { animation-delay: .16s; }
 .task-dots i:nth-child(3) { animation-delay: .32s; }
 .task-lines i, #artGrid > i, #artGrid .loading-art, .art-stage[aria-busy=true], .expand-art[aria-busy=true] {
-    background: linear-gradient(105deg, #222632 35%, #343748 50%, #222632 65%) 100% 0 / 250% 100%;
+    background: linear-gradient(105deg, #151B2C 35%, #232C44 50%, #151B2C 65%) 100% 0 / 250% 100%;
     animation: sheen 1.8s ease-in-out infinite;
 }
 .task-lines i { display: block; height: 7px; border-radius: 6px; margin-top: 9px; }
@@ -71,12 +71,12 @@
 #fileProgress::-webkit-progress-value { transition: width .14s ease-out; }
 #fileQueue li, #readyFiles, #editNotice, #jumpLatest, .composer-panel, #chatActions,
 #paramsDrawer, #imageOptions, dialog[open], .source-list details[open] blockquote {
-    animation: popIn .16s ease-out both;
+    animation: popIn 180ms var(--ease-out) both;
 }
-dialog[open]::backdrop { animation: reveal .16s both; }
+dialog[open]::backdrop { animation: reveal 180ms var(--ease-out) both; }
 .mode-tab span, .message-action, .rail-icon, .tool-chip, .btn-attach, .image-actions button,
 .citation-link, #fileShelf button, .starter, #artGrid button {
-    transition: background-color .15s, border-color .15s, color .15s, transform .13s ease-out;
+    transition: background-color var(--duration-fast) var(--ease-out), border-color var(--duration-fast) var(--ease-out), color var(--duration-fast) var(--ease-out), transform var(--duration-fast) var(--ease-out);
 }
 :is(.mode-tab span,.message-action,.rail-icon,.tool-chip,.btn-attach,.image-actions button,.citation-link,
 #fileShelf button,.starter,#artGrid button):active { transform: scale(.96); }
@@ -88,21 +88,27 @@ dialog[open]::backdrop { animation: reveal .16s both; }
 #toast {
     display: flex;
     align-items: center;
-    gap: 10px;
+    gap: var(--space-3);
     max-width: min(94vw, 520px);
     width: max-content;
-    border: 1px solid #43495c;
+    background: rgba(18, 24, 40, 0.94);
+    backdrop-filter: blur(10px);
+    border: 1px solid var(--border-subtle);
     border-radius: 14px;
-    padding: 7px 8px 7px 14px;
+    padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4);
     line-height: 1.5;
+    box-shadow: var(--shadow-elevated);
     overflow-wrap: anywhere;
     pointer-events: auto;
-    animation: reveal .18s both;
+    animation: popIn 180ms var(--ease-out) both;
 }
-#toast::before { content: ""; flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--accent-text); }
-#toast[data-tone=success]::before { background: var(--teal); }
+#toast::before { content: ""; flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--accent-purple); }
+#toast[data-tone=warning]::before { background: var(--warning); }
+#toast[data-tone=warning] { border-color: rgba(251, 191, 36, 0.42); }
+#toast[data-tone=success]::before { background: var(--accent-teal); }
 #toast[data-tone=error]::before { background: var(--danger); }
-#toast[data-tone=error] { border-color: #905160; }
+#toast[data-tone=success] { border-color: rgba(94, 234, 212, 0.35); }
+#toast[data-tone=error] { border-color: rgba(255, 133, 147, 0.42); }
 #toast .rail-icon { flex-shrink: 0; }
 @media (max-width: 768px) {
     #toast { top: max(10px, env(safe-area-inset-top)); bottom: auto; }

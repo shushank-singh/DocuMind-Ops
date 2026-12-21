@@ -16,8 +16,10 @@ function scheduleDismiss(delay) {
 function showToast(message, tone = 'info') {
     toastBox.dataset.tone = tone;
     toastBox.classList.remove('hidden');
-    document.getElementById('toastText').textContent = message;
-    scheduleDismiss(tone === 'error' ? 8500 : 3200);
+    const textEl = document.getElementById('toastText');
+    textEl.setAttribute('role', tone === 'error' || tone === 'warning' ? 'alert' : 'status');
+    textEl.textContent = message;
+    scheduleDismiss(tone === 'error' ? 8500 : tone === 'warning' ? 5200 : 3200);
 }
 
 toastBox.querySelector('button').onclick = dismissToast;

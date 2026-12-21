@@ -84,7 +84,11 @@
 }
 #fileQueue .rail-icon { padding: 3px; border: none; background: transparent; }
 #fileQueue .rail-icon:hover, #documentDialog li button:hover { color: var(--danger); }
-#fileProgress { width: 100%; height: 6px; accent-color: var(--teal); }
+#fileProgress { width: 100%; height: 6px; accent-color: var(--teal); border-radius: 99px; overflow: hidden; }
+#fileProgress:not([value]) {
+    background: linear-gradient(90deg, rgba(94, 234, 212, 0.14) 20%, rgba(94, 234, 212, 0.65) 50%, rgba(94, 234, 212, 0.14) 80%) 0 0 / 200% 100%;
+    animation: sheen 1.3s ease-in-out infinite;
+}
 #fileStatus:empty { display: none; }
 #fileStatus { overflow-wrap: anywhere; color: var(--text-muted); }
 #fileProgress[hidden] + #fileStatus, #documentDialog [role=alert] { color: var(--danger); }

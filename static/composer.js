@@ -16,10 +16,60 @@
 
     function closePanel() {
         if (!panelButton) return;
-        document.getElementById(panelButton.getAttribute('aria-controls')).hidden = true;
+        const p = document.getElementById(panelButton.getAttribute('aria-controls'));
+        p.hidden = true;
         panelButton.setAttribute('aria-expanded', 'false');
         panelButton = null;
     }
+    const toolSearch = document.getElementById('toolSearch');
+    function filterTools() {
+        if (!toolSearch) return;
+        const q = toolSearch.value.trim().toLowerCase();
+        let anyVisible = false;
+        for (const group of form.querySelectorAll('.tools-group')) {
+            let groupVisible = false;
+            for (const btn of group.querySelectorAll('[data-tool]')) {
+                const hay = (btn.textContent + ' ' + (btn.dataset.desc || '')).toLowerCase();
+                btn.hidden = Boolean(q) && !hay.includes(q);
+                if (!btn.hidden) groupVisible = true;
+            }
+            group.hidden = !groupVisible;
+            if (groupVisible) anyVisible = true;
+        }
+        const empty = document.getElementById('toolsEmpty');
+        if (empty) empty.hidden = anyVisible;
+    }
+    toolSearch?.addEventListener('input', filterTools);
+    document.getElementById('chatPanel')?.addEventListener('keydown', event => {
+        const buttons = [...event.currentTarget.querySelectorAll('[data-tool]:not([hidden])')];
+        if (!buttons.length) return;
+        const idx = buttons.indexOf(document.activeElement);
+        if (event.key === 'ArrowDown') {
+            event.preventDefault();
+            buttons[(idx + 1) % buttons.length].focus();
+        } else if (event.key === 'ArrowUp') {
+            event.preventDefault();
+            buttons[(idx - 1 + buttons.length) % buttons.length].focus();
+        } else if (event.key === 'Home' && document.activeElement !== toolSearch) {
+            event.preventDefault();
+            buttons[0].focus();
+        } else if (event.key === 'End' && document.activeElement !== toolSearch) {
+            event.preventDefault();
+            buttons[buttons.length - 1].focus();
+        }
+    });
+    function fitPanelHeight(panel) {
+        if (!panel || panel.hidden) return;
+        const pill = form.querySelector('.composer-pill');
+        const topbar = document.querySelector('.topbar');
+        if (!pill) return;
+        const topEdge = topbar ? Math.max(0, topbar.getBoundingClientRect().bottom) : 0;
+        const available = pill.getBoundingClientRect().top - topEdge - 20;
+        panel.style.maxHeight = Math.max(180, Math.min(540, Math.floor(available))) + 'px';
+    }
+    window.addEventListener('resize', () => {
+        if (panelButton) fitPanelHeight(document.getElementById(panelButton.getAttribute('aria-controls')));
+    });
     for (const button of form.querySelectorAll('button[aria-controls]')) {
         const panel = document.getElementById(button.getAttribute('aria-controls'));
         button.onclick = () => {
@@ -29,7 +79,15 @@
             panelButton = button;
             panel.hidden = false;
             button.setAttribute('aria-expanded', 'true');
-            panel.querySelector('button,select').focus();
+            fitPanelHeight(panel);
+            if (panel.id === 'chatPanel' && toolSearch) {
+                toolSearch.value = '';
+                filterTools();
+                fitPanelHeight(panel);
+                toolSearch.focus({ preventScroll: true });
+            } else {
+                panel.querySelector('button,select')?.focus({ preventScroll: true });
+            }
         };
     }
     function outside(event) {

@@ -1,0 +1,14 @@
+<dialog id="commandPalette" aria-labelledby="paletteLabel" aria-modal="true">
+    <div class="palette-head">
+        {{ icon('search') }}
+        <label id="paletteLabel" class="visually-hidden" for="paletteInput">Command palette</label>
+        <input type="search" id="paletteInput" placeholder="Jump to a command, theme, or conversation…" autocomplete="off" aria-controls="paletteList">
+        <kbd>Esc</kbd>
+    </div>
+    <ul id="paletteList" role="listbox" aria-label="Available commands"></ul>
+    <footer class="palette-foot">
+        <span><kbd>↑</kbd><kbd>↓</kbd> Navigate</span>
+        <span><kbd>Enter</kbd> Run</span>
+        <span><kbd>Esc</kbd> Close</span>
+    </footer>
+</dialog>

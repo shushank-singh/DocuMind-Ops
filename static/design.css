@@ -27,6 +27,12 @@
     --accent-purple: #A78BFA;
     --accent-cyan: #67E8F9;
     --accent-teal: #5EEAD4;
+    --warning: #FBBF24;
+
+    /* Appearance defaults (overridden by settings / boot script) */
+    --bg-intensity: 1;
+    --assistant-font-size: 16px;
+    --reading-width: 820px;
 
     --code-background: #080D17;
     --border-subtle: rgba(167, 139, 250, 0.15);
@@ -46,12 +52,32 @@
     --danger: #ff8593;
     --focus-ring: 0 0 0 3px rgba(167, 139, 250, 0.22);
     --shadow: 0 8px 28px rgba(3, 6, 14, 0.42);
+    --shadow-elevated: 0 14px 40px rgba(3, 6, 14, 0.56);
+    --radius-sm: 8px;
     --radius: 10px;
     --radius-card: 16px;
+    --radius-pill: 999px;
     --space-1: 4px;
     --space-2: 8px;
     --space-3: 12px;
     --space-4: 16px;
+    --space-5: 20px;
+    --space-6: 24px;
+    --space-8: 32px;
+    --duration-fast: 150ms;
+    --duration-normal: 200ms;
+    --duration-slow: 250ms;
+    --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+
+    /* Cosmic Glass syntax tokens */
+    --syn-keyword: #C4B5FD;
+    --syn-string: #6EE7B7;
+    --syn-number: #FCD34D;
+    --syn-func: #67E8F9;
+    --syn-type: #93C5FD;
+    --syn-comment: #7E8AA4;
+    --syn-punct: #A3B1CC;
+
     --font-ui: Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
     --font-code: "JetBrains Mono", Consolas, ui-monospace, monospace;
 }

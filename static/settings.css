@@ -40,12 +40,51 @@
 }
 .settings-nav button:hover { color: var(--text-main); }
 .settings-nav button[aria-pressed=true] { color: var(--accent-text); background: var(--accent-soft); }
-#settingsDialog h3 { font-size: .94rem; margin-right: auto; }
+#settingsDialog h3 { font-size: .82rem; text-transform: uppercase; letter-spacing: .07em; color: var(--text-secondary); margin: 16px 0 10px; }
+.theme-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: var(--space-2);
+    margin-bottom: var(--space-2);
+}
+.theme-card {
+    position: relative;
+    display: grid;
+    gap: 5px;
+    padding: 8px;
+    border-radius: 12px;
+    background: var(--bg-base);
+    border: 1px solid var(--border-subtle);
+    cursor: pointer;
+    transition: border-color var(--duration-fast) var(--ease-out), background-color var(--duration-fast) var(--ease-out), transform var(--duration-fast) var(--ease-out);
+}
+.theme-card input { position: absolute; opacity: 0; pointer-events: none; }
+.theme-card:hover { border-color: var(--border-hover); transform: translateY(-1px); }
+.theme-card:has(input:checked) { border-color: var(--accent-purple); background: var(--accent-soft); box-shadow: 0 0 0 1px rgba(167, 139, 250, 0.25); }
+.theme-card:has(input:focus-visible) { outline: 2px solid var(--accent-text); outline-offset: 2px; }
+.theme-preview { display: block; height: 32px; border-radius: 8px; border: 1px solid rgba(255, 255, 255, 0.08); }
+.theme-card[data-swatch="cosmic"] .theme-preview { background: radial-gradient(circle at 28% 45%, #c0566b88, transparent 58%), radial-gradient(circle at 75% 55%, #3b599888, transparent 60%), url("/static/bg-cosmos.jpg") center / cover; }
+.theme-card[data-swatch="aurora"] .theme-preview { background: radial-gradient(circle at 20% 25%, rgba(94, 234, 212, 0.5), transparent 62%), radial-gradient(circle at 82% 78%, rgba(167, 139, 250, 0.5), transparent 62%), #09131F; }
+.theme-card[data-swatch="midnight"] .theme-preview { background: linear-gradient(160deg, #070A12, #0F1422); }
+.theme-card[data-swatch="nebula"] .theme-preview { background: radial-gradient(circle at 30% 30%, rgba(167, 139, 250, 0.65), transparent 62%), radial-gradient(circle at 78% 72%, rgba(232, 121, 249, 0.38), transparent 62%), #110C22; }
+.theme-card strong { font-size: .82rem; color: var(--text-primary); font-weight: 600; }
+.theme-card small { font-size: .68rem; color: var(--text-muted); line-height: 1.25; }
+.range-field { display: grid; gap: 8px; }
+.range-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.range-head output { font-variant-numeric: tabular-nums; font-weight: 600; color: var(--accent-text); font-size: .78rem; }
+#settingsDialog input[type="range"] {
+    width: 100%;
+    height: 6px;
+    border-radius: 99px;
+    accent-color: var(--accent-purple);
+    background: var(--bg-elevated);
+    cursor: pointer;
+}
 .preference-grid, .usage-metrics {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 14px;
-    margin: 14px 0 22px;
+    margin: 10px 0 18px;
 }
 .preference-grid label { display: grid; gap: 6px; color: var(--text-muted); font-size: .8rem; }
 #settingsDialog select {
@@ -89,6 +128,9 @@
 #rateBar { width: 100%; height: 8px; accent-color: var(--teal); margin-top: 8px; }
 :root[data-size=small] .markdown-body { font-size: .9rem; }
 :root[data-size=large] .markdown-body { font-size: 1.15rem; }
+:root[data-reading-width=compact] { --reading-width: 680px; }
+:root[data-reading-width=comfortable] { --reading-width: 820px; }
+:root[data-reading-width=wide] { --reading-width: 960px; }
 :root[data-spacing=compact] .feed { gap: 12px; }
 :root[data-spacing=compact] .markdown-body { line-height: 1.5; }
 :root[data-spacing=compact] .user .markdown-body { padding: 8px 14px; }
@@ -109,6 +151,7 @@
     .settings-nav .icon { display: none; }
     .settings-nav button { font-size: .77rem; }
     .preference-grid, .usage-metrics { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 9px; }
+    .theme-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     #settingsDialog select { padding: 9px 4px; font-size: .8rem; }
     #settingsDialog footer button { font-size: .8rem; padding: 10px; }
     .usage-heading { font-size: .8rem; }

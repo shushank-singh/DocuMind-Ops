@@ -6,20 +6,68 @@
     const nav = dialog.querySelectorAll('button[aria-controls]');
     const storageKey = 'documind.preferences.v1';
     const root = document.documentElement;
-    const defaults = Object.fromEntries(new FormData(form));
+    const defaults = {
+        theme: 'cosmic',
+        bgIntensity: '100',
+        fontSize: '16',
+        readingWidth: 'comfortable',
+        spacing: 'normal',
+        accent: 'violet',
+        motion: 'system',
+        ...Object.fromEntries(new FormData(form))
+    };
+    const VALID_THEMES = new Set(['cosmic', 'aurora', 'midnight', 'nebula']);
+    const VALID_WIDTHS = new Set(['compact', 'comfortable', 'wide']);
     let saved = {...defaults};
     try {
         const stored = JSON.parse(localStorage.getItem(storageKey));
         for (const key of Object.keys(defaults)) {
-            if ([...form.elements.namedItem(key).options].some(option => option.value === stored?.[key])) {
-                saved[key] = stored[key];
-            }
+            const val = stored?.[key];
+            if (val === undefined || val === null) continue;
+            if (key === 'theme' && VALID_THEMES.has(val)) saved[key] = val;
+            else if (key === 'readingWidth' && VALID_WIDTHS.has(val)) saved[key] = val;
+            else if (key === 'bgIntensity') { const n = Math.min(100, Math.max(0, Number(val))); if (!Number.isNaN(n)) saved[key] = String(n); }
+            else if (key === 'fontSize') { const n = Math.min(22, Math.max(14, Number(val))); if (!Number.isNaN(n)) saved[key] = String(n); }
+            else if (form.elements.namedItem(key)?.options && [...form.elements.namedItem(key).options].some(o => o.value === val)) saved[key] = val;
         }
     } catch { /* Browser storage may be unavailable. */ }
 
     function applyAppearance(values) {
-        for (const key of ['size', 'spacing', 'accent', 'motion']) root.dataset[key] = values[key];
+        const theme = VALID_THEMES.has(values.theme) ? values.theme : 'cosmic';
+        const width = VALID_WIDTHS.has(values.readingWidth) ? values.readingWidth : 'comfortable';
+        const bgInt = Math.min(100, Math.max(0, Number(values.bgIntensity ?? 100)));
+        const fSize = Math.min(22, Math.max(14, Number(values.fontSize ?? 16)));
+        root.dataset.theme = theme;
+        root.dataset.readingWidth = width;
+        root.dataset.spacing = values.spacing || 'normal';
+        root.dataset.accent = values.accent || 'violet';
+        root.dataset.motion = values.motion || 'system';
+        delete root.dataset.size;
+        root.style.setProperty('--bg-intensity', String(bgInt / 100));
+        root.style.setProperty('--assistant-font-size', fSize + 'px');
+        if (get('bgIntensityOut')) get('bgIntensityOut').textContent = bgInt + '%';
+        if (get('fontSizeOut')) get('fontSizeOut').textContent = fSize + 'px';
     }
+    window.documindAppearance = {
+        getSaved: () => ({...saved}),
+        setTheme(theme) {
+            if (!VALID_THEMES.has(theme)) return;
+            saved.theme = theme;
+            applyAppearance(saved);
+            try { localStorage.setItem(storageKey, JSON.stringify(saved)); } catch {}
+            showToast('Theme set to ' + theme.charAt(0).toUpperCase() + theme.slice(1), 'success');
+        },
+        open(section = 'preferences') {
+            for (const [key, value] of Object.entries(saved)) {
+                const el = form.elements.namedItem(key);
+                if (el) el.value = value;
+            }
+            applyAppearance(saved);
+            showSection(section === 'usage' ? usage.id : form.id);
+            dialog.showModal();
+            dialog.scrollTop = 0;
+        }
+    };
     function applyDefaults(values) {
         input.dataset.enter = values.enter;
         get('sendBtn').setAttribute('aria-keyshortcuts', values.enter === 'send' ? 'Enter' : 'Control+Enter Meta+Enter');
@@ -31,8 +79,8 @@
     applyDefaults(saved);
     if (!location.hash && jumpLatest.hidden) scrollToLatest();
 
-    form.onchange = () => applyAppearance(Object.fromEntries(new FormData(form)));
-    form.onreset = () => applyAppearance(defaults);
+    form.oninput = form.onchange = () => applyAppearance(Object.fromEntries(new FormData(form)));
+    form.onreset = () => setTimeout(() => applyAppearance(defaults), 0);
     form.onsubmit = event => {
         event.preventDefault();
         saved = Object.fromEntries(new FormData(form));
@@ -54,12 +102,7 @@
         if (!usage.hidden) loadUsage();
     }
     for (const button of nav) button.onclick = () => showSection(button.getAttribute('aria-controls'));
-    get('openSettings').onclick = () => {
-        for (const [key, value] of Object.entries(saved)) form.elements.namedItem(key).value = value;
-        showSection(form.id);
-        dialog.showModal();
-        dialog.scrollTop = 0;
-    };
+    get('openSettings').onclick = () => window.documindAppearance.open('preferences');
     dialog.onclose = () => {
         applyAppearance(saved);
         request?.abort();
