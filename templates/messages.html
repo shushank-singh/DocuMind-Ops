@@ -1,11 +1,14 @@
 ﻿{% macro message(role, msg=none, latest=false) %}
 <article class="card-msg {{ role }}" {% if msg %}id="message-{{ msg.id }}"{% endif %} aria-label="{{ 'You' if role == 'user' else 'DocuMind' }}">
     {% if role == 'assistant' %}
-    <header class="message-author"><img src="/static/mark.svg" alt="" width="25" height="25">DocuMind <span>Ops</span>
-        <small class="mode-badge">{% if msg and msg.response_mode %}{{ 'Agent' if msg.response_mode.name == 'agent' else response_modes[msg.response_mode.name] }}{% endif %}</small>
+    <header class="message-author"><img src="/static/mark.svg" alt="" width="25" height="25">DocuMind
+        <small class="mode-badge">{% if msg and msg.response_mode %}{{ 'Task' if msg.response_mode.name == 'agent' else response_modes[msg.response_mode.name] }}{% endif %}</small>
     </header>
     {% endif %}
     <div class="markdown-body">{{ msg.content if msg else '' }}</div>
+    {% if msg and msg.attachment %}
+    <a class="file-download" href="/files/{{ msg.id }}" download>{{ icon('download') }} Download {{ msg.attachment.name }}</a>
+    {% endif %}
     {% if msg and msg.image %}
     <div class="generated-image" data-image='{{ image_metadata(msg.image)|tojson }}'></div>
     {% endif %}
@@ -14,9 +17,9 @@
         {% if role == 'user' %}
         <button type="button" class="message-action remember-message" title="Save to memory" aria-label="Save to memory">{{ icon('brain') }}</button>
         <button type="button" class="message-action edit-message" title="Edit and resend" aria-label="Edit and resend">{{ icon('pencil') }}</button>
-        {% elif latest and not (msg and msg.image) %}
+        {% elif latest and not (msg and (msg.image or msg.attachment)) %}
         <form action="/chats/{{ active_chat.id }}/regenerate" method="post" class="regenerate-answer">
-            <button type="submit" class="message-action" title="Regenerate response" aria-label="Regenerate response">{{ icon('refresh-cw') }}</button>
+            <button type="submit" class="message-action" title="Try again" aria-label="Regenerate response">{{ icon('refresh-cw') }}</button>
         </form>
         {% endif %}
     </div>

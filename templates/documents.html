@@ -5,7 +5,7 @@
         {{ icon('plus') }}
     </button>
     <div id="readyFiles" hidden>
-        <button type="button" id="manageFiles">{{ icon('files') }} <span></span> {{ icon('chevron-down') }}</button>
+        <button type="button" id="manageFiles">{{ icon('files') }} <span>{{ documents|length }} files ready</span> {{ icon('chevron-down') }}</button>
         <button type="button" id="addMore">{{ icon('plus') }} Add</button>
     </div>
     <div id="fileQueue" hidden>
@@ -24,7 +24,7 @@
     <header><h2 id="documentTitle">Documents in this chat</h2>
         <button type="button" class="rail-icon" title="Close" onclick="this.closest('dialog').close()">{{ icon('x') }}</button>
     </header>
-    <p>RAG searches all ready files. Removing a file keeps previous answers and quotes in the chat.</p>
+    <p>I search all ready files in this chat. Removing a file keeps previous answers and quotes in the chat.</p>
     <ul></ul>
     <div role="alert"></div>
 </dialog>

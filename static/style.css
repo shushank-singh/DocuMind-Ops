@@ -442,7 +442,7 @@ body {
 ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 99px; }
 
 /* Mobile & Tablet Responsive */
-@media (max-width: 768px) {
+@media (max-width: 960px) {
     .mode-tab span { padding: 7px 9px; gap: 5px; font-size: 0.8rem; }
     .mode-switch { gap: 2px; }
     .btn-ghost { padding: 8px; }

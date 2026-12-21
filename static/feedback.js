@@ -34,9 +34,16 @@ function beginReply(data) {
         agent: ['bot', 'Working on your task'],
         rag: ['files', 'Checking your documents'],
         image: ['image', 'Creating your image'],
-        web: ['globe', 'Searching the web']
+        web: ['globe', 'Searching the web'],
+        coding: ['code-xml', 'Working on your code'],
+        learning: ['brain', 'Preparing an explanation'],
+        creative: ['pencil', 'Writing a draft'],
+        interview: ['user-round', 'Preparing your interview'],
+        math: ['sliders-horizontal', 'Solving the problem'],
+        variation: ['image', 'Creating a new version'],
+        export: ['download', 'Preparing your file']
     };
-    const mode = data.get('response_mode') === 'web' ? 'web' : data.get('mode');
+    const mode = data.get('mode') === 'chat' ? data.get('response_mode') : data.get('mode');
     const [icon, label] = modes[mode] || modes.chat;
     announcement.textContent = '';
     indicator.dataset.mode = mode;

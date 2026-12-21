@@ -76,7 +76,15 @@ class Message(Base):
     conversation = relationship("Conversation", back_populates="messages")
     rag_turn = relationship("RagTurn", uselist=False, cascade="all, delete-orphan")
     image = relationship("GeneratedImage", uselist=False, cascade="all, delete-orphan")
+    attachment = relationship("ChatFile", uselist=False, cascade="all, delete-orphan")
     response_mode = relationship("ResponseMode", uselist=False, cascade="all, delete-orphan", lazy="joined")
+
+
+class ChatFile(Base):
+    __tablename__ = "chat_files"
+    message_id = Column(Integer, ForeignKey("messages.id"), primary_key=True)
+    name = Column(String(64), nullable=False)
+    content = deferred(Column(LargeBinary, nullable=False))
 
 
 class ResponseMode(Base):

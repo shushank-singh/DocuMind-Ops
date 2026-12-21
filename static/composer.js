@@ -3,14 +3,10 @@
     if (!form) return;
     const send = document.getElementById('sendBtn');
     const stop = document.getElementById('stopBtn');
-    const web = document.getElementById('webToggle');
     const files = document.getElementById('fileInput');
     const mic = document.getElementById('voiceBtn');
-    const model = document.getElementById('chatModel');
     const mode = () => form.elements.mode.value;
-    let previousStyle = 'auto';
     let panelButton;
-    let uploadMode;
     let recognition;
 
     input.addEventListener('input', () => {
@@ -41,36 +37,16 @@
     }
     document.addEventListener('pointerdown', outside);
     document.addEventListener('focusin', outside);
-    form.addEventListener('change', event => {
-        if (event.target.name === 'mode') closePanel();
-    });
-    if (model) model.onchange = () => {
-        updatePlaceholder(mode());
-        input.focus();
-    };
-    web.onclick = () => {
-        if (responseMode.value === 'web') responseMode.value = previousStyle;
-        else {
-            previousStyle = responseMode.value;
-            responseMode.value = 'web';
-        }
-        updatePlaceholder('chat');
-        input.focus();
-    };
-
-    for (const button of form.querySelectorAll('[data-upload]')) {
+    for (const button of form.querySelectorAll('[data-tool]')) {
         button.onclick = () => {
-            uploadMode = button.dataset.upload;
             closePanel();
-            files.click();
+            selectTool(button.dataset.tool);
         };
     }
+    form.querySelector('.btn-attach').onclick = () => files.click();
     const defaultUpload = () => mode() === 'agent' ? 'agent' : 'rag';
-    files.oncancel = () => uploadMode = null;
     files.onchange = () => {
-        const target = uploadMode || defaultUpload();
-        uploadMode = null;
-        chatFiles.add([...files.files], target);
+        chatFiles.add([...files.files], defaultUpload());
         files.value = '';
         input.focus();
     };
@@ -86,7 +62,7 @@
         form.classList.remove('dragging');
         if (!event.dataTransfer.files.length) return;
         event.preventDefault();
-        if (mode() === 'image') return showToast('Switch to Chat or Agent to attach documents.');
+        if (mode() === 'image') return showToast('Choose Ask about files to add documents.');
         chatFiles.add([...event.dataTransfer.files], defaultUpload());
     };
 
@@ -133,9 +109,9 @@
         if ((event.ctrlKey || event.metaKey) && event.key === '/') {
             event.preventDefault();
             input.focus();
-        } else if (event.altKey && event.code === 'KeyW' && !web.hidden && !event.ctrlKey) {
+        } else if (event.altKey && event.code === 'KeyW' && !event.ctrlKey) {
             event.preventDefault();
-            web.click();
+            selectTool(toolSelection === 'web' ? 'auto' : 'web');
         } else if (event.key === 'Escape') {
             if (panelButton) {
                 panelButton.focus();

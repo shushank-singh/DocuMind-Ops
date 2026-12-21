@@ -4,15 +4,19 @@ An end-to-end **Enterprise AI Knowledge, Agent & LLMOps Platform** built with **
 
 ## Architecture & Features
 
+- **Responsive web layout**
+  - At widths up to 960 pixels, open chats and settings from the top-left menu. Tap outside the sidebar or press Escape to close it. Sampling parameters appear over the chat on small screens.
+  - In landscape or above an on-screen keyboard, scroll within the area above the prompt to reach additional file and image controls. The composer adapts to the visible viewport without disabling pinch zoom.
+
 - **Settings & usage**
   - Open **Settings & usage** at the bottom of the sidebar. Choose a reading size, spacing, accent, motion preference, send shortcut and Chat defaults. Save to keep them in this browser. **Reset defaults** followed by **Save changes** restores the defaults without deleting memory. **Memory** opens the existing session profile.
   - **Usage** shows 7 or 30 UTC days of saved replies, reported input and output tokens, average response time and activity by mode. Select a bar to see the daily count. Older logs without session ownership, direct API calls and regenerations are excluded. Deleting a conversation does not remove historical usage.
   - The request meter shows the current server process's rolling limit for your IP. Refresh for a new reading. Other devices behind the same IP can contribute. This meter cannot show Groq, Pollinations or Tavily balances.
 
 - **Web composer**
-  - Press Ctrl+/ (Cmd+/ on Mac) to focus the input. Enter sends, Shift+Enter adds a line, and Escape stops a streaming reply. Use **Web** or Alt+W in Chat to toggle Tavily search.
-  - Open **Auto** for response styles. With Groq and Qwen 3.8 27B configured, you can switch new Chat requests to GPT-OSS 120B for this page. Regeneration and other modes use the server configuration.
-  - Use **+** to attach documents for RAG or Agent, or drop them on the composer. Supported browsers on HTTPS or localhost also offer dictation. Your browser may use an external speech service. Review the draft before sending.
+  - Press Ctrl+/ (Cmd+/ on Mac) to focus the input. Enter sends, Shift+Enter adds a line, and Escape stops a streaming reply. The app chooses a tool for each message. Use **Tools** to override it for one request. Confirm before sending a search to Tavily.
+  - Ask for a PDF, Word document, PowerPoint presentation, Excel workbook, CSV or Python file to download the result. For example, try “Save these notes as a PDF.” Files belong to the current chat and browser session.
+  - Use **+** to attach documents, or drop them on the composer. Supported browsers on HTTPS or localhost also offer dictation. Your browser may use an external speech service. Review the draft before sending.
 
 - **Memory and personalization**
   - Open **Memory** in the sidebar, enable personalization, enter your preferences and goals, and save. The brain icon on a user message opens a draft note for review. Only explicit saves update your profile.

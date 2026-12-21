@@ -1,5 +1,5 @@
 ﻿const rail = document.getElementById('sidebarRail');
-const compactScreen = matchMedia('(max-width: 768px)');
+const compactScreen = matchMedia('(max-width: 960px)');
 const collapse = document.getElementById('collapseRail');
 const search = document.getElementById('chatSearch');
 const list = document.getElementById('sessionList');
@@ -12,11 +12,13 @@ const libraryItems = document.getElementById('libraryItems');
 let selectedRow;
 let dialogRow;
 let collapsed = false;
-try { collapsed = localStorage.getItem('documind.sidebar') === 'collapsed'; } catch {}
+try { collapsed = localStorage.getItem('documind.sidebar.v2') === 'collapsed'; } catch {}
 
 function toggleSidebar(open) {
     closeActions();
     const mobile = compactScreen.matches;
+    const wasOpen = rail.classList.contains('open');
+    document.querySelector('.btn-menu')?.setAttribute('aria-expanded', String(mobile && open));
     rail.classList.toggle('open', mobile && open);
     rail.classList.toggle('collapsed', !mobile && collapsed);
     rail.inert = mobile && !open;
@@ -24,14 +26,14 @@ function toggleSidebar(open) {
     document.getElementById('railBackdrop').classList.toggle('open', mobile && open);
     collapse.title = collapsed ? 'Expand sidebar' : 'Collapse sidebar';
     collapse.setAttribute('aria-expanded', String(!collapsed));
-    if (mobile && (open || document.activeElement !== document.body)) {
+    if (mobile && (open || wasOpen)) {
         document.querySelector(open ? '.btn-close-rail' : '.btn-menu')?.focus({preventScroll:true});
     }
 }
 
 function setCollapsed(value) {
     collapsed = value;
-    try { localStorage.setItem('documind.sidebar', value ? 'collapsed' : 'expanded'); } catch {}
+    try { localStorage.setItem('documind.sidebar.v2', value ? 'collapsed' : 'expanded'); } catch {}
     toggleSidebar(false);
 }
 
@@ -135,8 +137,9 @@ list.addEventListener('click', event => {
     const box = button.getBoundingClientRect();
     const parent = rail.getBoundingClientRect();
     actions.style.left = Math.max(6, box.right - parent.left - actions.offsetWidth) + 'px';
-    actions.style.top = (box.bottom + actions.offsetHeight + 8 < parent.bottom
-        ? box.bottom + 4 : box.top - actions.offsetHeight - 4) - parent.top + 'px';
+    const top = box.bottom + actions.offsetHeight + 8 < parent.bottom
+        ? box.bottom + 4 : box.top - actions.offsetHeight - 4;
+    actions.style.top = Math.max(4, top - parent.top) + rail.scrollTop + 'px';
     actions.querySelector('button:not([hidden])').focus({preventScroll:true});
 });
 list.addEventListener('scroll', closeActions);
@@ -228,7 +231,7 @@ for (const button of rail.querySelectorAll('[data-library]')) {
             if (!response.ok) throw new Error();
             const items = (await response.json())[type];
             if (!chatDialog.open || libraryItems.className !== type) return;
-            description.textContent = items.length ? 'Select an item to open its chat.' :
+            description.textContent = items.length ? 'Open an uploaded file’s chat or download a created file.' :
                 type === 'images' ? 'Images you create will appear here.' : 'Documents you upload will appear here.';
             for (const item of items) {
                 const link = document.createElement('a');
@@ -244,7 +247,11 @@ for (const button of rail.querySelectorAll('[data-library]')) {
                     filename.textContent = item.name;
                     link.append(filename);
                 }
-                link.append(document.createTextNode(item.title));
+                if (item.download) {
+                    link.href = '/files/' + item.download;
+                    link.download = item.name;
+                }
+                link.append(document.createTextNode(item.download ? 'Download · ' + item.title : item.title));
                 link.onclick = () => { chatDialog.close(); toggleSidebar(false); };
                 libraryItems.append(link);
             }
@@ -266,7 +273,7 @@ document.addEventListener('keydown', event => {
             filterChats();
         } else {
             if (compactScreen.matches) toggleSidebar(false);
-            document.getElementById('paramsDrawer')?.classList.add('hidden');
+            toggleParams(false);
         }
     }
 });

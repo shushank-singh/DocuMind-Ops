@@ -16,13 +16,13 @@
     download.download = '';
     const regenerate = document.createElement('button');
     regenerate.type = 'button';
-    regenerate.textContent = 'Regenerate';
+    regenerate.textContent = 'Try again';
     regenerate.prepend(document.getElementById('refreshIcon').content.cloneNode(true));
     const status = document.createElement('span');
     status.setAttribute('role', 'status');
     const details = document.createElement('details');
     const summary = document.createElement('summary');
-    summary.textContent = 'Enhanced prompt';
+    summary.textContent = 'Image description';
     details.append(summary, document.createTextNode(image.prompt));
     function setImage(url) {
         image.url = url;
@@ -44,7 +44,7 @@
             const response = await fetch('/images/' + image.id + '/regenerate', {method: 'POST'});
             const result = await response.json();
             if (!response.ok || !result.url) {
-                status.textContent = result.detail || 'Could not regenerate. Try again.';
+                status.textContent = friendlyMessage(result.detail || 'image');
                 return;
             }
             setImage(result.url);
@@ -98,7 +98,7 @@ function draftArt(image) {
     toggleSidebar(false);
     finishEditing(false);
     const fields = artElement('sendForm').elements;
-    fields.mode.value = 'image';
+    selectTool('image', false);
     if (image) {
         fields.image_style.value = image.style;
         fields.image_ratio.value = image.ratio;

@@ -264,6 +264,21 @@ class MemoryTests(unittest.TestCase):
         self.assertEqual(self.b.get("/api/usage?days=30").json()["replies"], 1)
         self.assertEqual(self.a.get("/api/usage?days=365").status_code, 422)
 
+    def test_download_isolation(self):
+        chat = self.send(self.a, "Write notes")
+        path = f"/chats/{chat}/task"
+        question = "Save these notes as PDF"
+        self.assertEqual(self.b.post(path, data={"content": question}).status_code, 404)
+        self.assertEqual(self.a.post(path, data={"content": question}).json()["format"], "pdf")
+        self.send(self.a, question, chat)
+        doc = self.a.get("/library").json()["documents"][0]
+        url = f"/files/{doc['download']}"
+        self.assertTrue(self.a.get(url).content.startswith(b"%PDF"))
+        self.assertEqual(self.b.get(url).status_code, 404)
+        self.assertIn(url, self.a.get("/").text)
+        self.a.post(f"/chats/{chat}/delete", follow_redirects=False)
+        self.assertEqual(self.a.get(url).status_code, 404)
+
     def test_empty_dashboard(self):
         data = self.a.get("/api/usage").json()
         self.assertEqual(data["replies"], 0)

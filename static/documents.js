@@ -33,8 +33,8 @@ window.chatFiles = (() => {
         byId('readyFiles').hidden = !ready.length;
         byId('manageFiles').querySelector('span').textContent = ready.length === 1
             ? ready[0].name + ' · Ready' : ready.length + ' files ready';
-        byId('ragLabel').textContent = ready.length ? 'RAG (' + ready.length + ')' : 'RAG';
-        prompts.hidden = !total || busy || mode !== 'rag';
+        if (mode === 'chat' && toolSelection === 'auto' && total) byId('fileShelf').hidden = false;
+        prompts.hidden = !total || busy || !(mode === 'rag' || toolSelection === 'auto');
         prompts.lastElementChild.hidden = total < 2;
         byId('fileQueue').hidden = !queue.length;
         byId('uploadFiles').disabled = busy;
@@ -52,7 +52,7 @@ window.chatFiles = (() => {
     function add(files, mode) {
         if (busy) return showToast('Wait for the current upload to finish.');
         if (!files.length) return;
-        form.elements.mode.value = mode;
+        if (mode !== 'agent' && toolSelection !== 'rag') selectTool('auto', false);
         const errors = [];
         for (const file of files) {
             if (!/\.(pdf|txt|md)$/i.test(file.name) || !file.size || file.size > 10485760) {
@@ -62,7 +62,8 @@ window.chatFiles = (() => {
             } else queue.push(file);
         }
         status.textContent = errors.join(' ');
-        updatePlaceholder(mode);
+        if (errors.length && !queue.length) showToast(errors[0], 'error');
+        render();
     }
     function transfer(data) {
         return new Promise((resolve, reject) => {

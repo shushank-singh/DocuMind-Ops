@@ -139,7 +139,7 @@
 #libraryItems strong { color: var(--text-main); }
 #libraryItems img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 7px; }
 
-@media (min-width:769px) {
+@media (min-width:961px) {
     .rail.collapsed { width: 70px; align-items: center; }
     .collapsed :is(.brand h1, .btn-primary span, .library-links span, .session-list, .search-field),
     .collapsed #collapseRail .icon:first-child { display: none; }
@@ -149,7 +149,7 @@
         width: 40px; height: 40px; padding: 0; justify-content: center;
     }
 }
-@media (max-width:768px) {
+@media (max-width:960px) {
     .toast { top: auto; bottom: 24px; pointer-events: none; }
     .rail { position: fixed; width: min(86vw, 300px); transition: transform .2s ease; }
     #collapseRail, .search-field kbd { display: none; }

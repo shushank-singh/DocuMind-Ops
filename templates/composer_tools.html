@@ -1,32 +1,28 @@
 <div class="composer-tools">
     <input id="fileInput" type="file" name="file" multiple accept=".pdf,.txt,.md" hidden>
-    <button type="button" class="btn-attach" title="Add files" aria-label="Add files" aria-controls="attachPanel" aria-expanded="false">{{ icon('plus') }}</button>
-    <div class="composer-panel" id="attachPanel" hidden>
-        <button type="button" data-upload="rag">{{ icon('paperclip') }}<span>Ask about files<small>PDF, TXT or Markdown · 10 MB each</small></span></button>
-        <button type="button" data-upload="agent">{{ icon('bot') }}<span>Use files with Agent<small>Search, compare and calculate</small></span></button>
-    </div>
-    <button type="button" id="webToggle" class="tool-chip" aria-label="Web search" aria-pressed="false" title="Web search via Tavily (Alt+W)">{{ icon('globe') }} Web</button>
-    <button type="button" id="responsePicker" class="tool-chip" title="Chat settings" aria-controls="chatPanel" aria-expanded="false">
-        {{ icon('sliders-horizontal') }} <span id="styleLabel">Auto</span><span id="compactStyle"></span> {{ icon('chevron-down') }}
-    </button>
+    <button type="button" class="btn-attach" title="Add PDF, text or Markdown files" aria-label="Add files">{{ icon('plus') }}</button>
+    <button type="button" id="responsePicker" class="tool-chip" aria-controls="chatPanel" aria-expanded="false">{{ icon('sparkles') }} <span id="styleLabel">Tools</span> {{ icon('chevron-down') }}</button>
     <div class="composer-panel" id="chatPanel" hidden>
-        <label>Response style
-            <select name="response_mode" id="responseMode">
-                <option value="auto">Auto</option>
-                {% for key, label in response_modes.items() %}
-                <option value="{{ key }}">{{ label }}</option>
-                {% endfor %}
-            </select>
-        </label>
-        {% if chat_models %}
-        <label>Chat model
-            <select name="chat_model" id="chatModel">
-                {% for key, label in chat_models.items() %}<option value="{{ key }}">{{ label }}</option>{% endfor %}
-            </select>
-        </label>
-        <small>Applies to new Chat messages on this page.</small>
-        {% endif %}
+        {% for value, glyph, label in [
+            ('auto','sparkles','Automatic'), ('general','messages-square','Just chat'),
+            ('image','image','Create an image'), ('web','globe','Search the web'),
+            ('rag','files','Ask about files'), ('export','download','Create a file'),
+            ('coding','code-xml','Write code'), ('learning','brain','Learn something'),
+            ('creative','pencil','Help me write'), ('math','sliders-horizontal','Solve math'),
+            ('agent','bot','Complete a task'), ('interview','user-round','Practice an interview'),
+            ('research','search','Explore a topic')] %}
+        <button type="button" data-tool="{{ value }}" aria-pressed="false">{{ icon(glyph) }}<span>{{ label }}</span>{{ icon('check') }}</button>
+        {% endfor %}
     </div>
+    <select name="response_mode" id="responseMode" hidden>
+        <option value="auto">Automatic</option>
+        {% for key, label in response_modes.items() %}<option value="{{ key }}">{{ label }}</option>{% endfor %}
+    </select>
+    {% if chat_models %}<input type="hidden" name="chat_model" id="chatModel">{% endif %}
+    <select name="file_format" id="fileFormat" aria-label="File type" hidden>
+        <option value="pdf">PDF</option><option value="docx">Word</option><option value="pptx">PowerPoint</option>
+        <option value="xlsx">Excel</option><option value="csv">CSV</option><option value="py">Python</option>
+    </select>
     <span class="composer-space"></span>
     <button type="button" id="voiceBtn" class="tool-chip" hidden aria-label="Dictate message" aria-pressed="false" title="Dictate using browser speech recognition">{{ icon('mic') }}</button>
     <button type="submit" class="btn-send" id="sendBtn" title="Send (Enter)" aria-label="Send message" disabled>{{ icon('arrow-up') }}</button>

@@ -81,7 +81,7 @@ class DocumentTests(unittest.TestCase):
                          ["first.md", "second.pdf"])
         page = self.client.get("/").text
         self.assertIn("second.pdf", page)
-        self.assertIn("RAG (2)", page)
+        self.assertIn("2 files ready", page)
         self.client.post(f"/chats/{self.chat}/regenerate", follow_redirects=False)
         self.assertIn("Pickup is Tuesday", self.model.call_args.kwargs["history"][-1]["content"])
         self.client.post(f"/chats/{self.chat}/delete", follow_redirects=False)

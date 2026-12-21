@@ -2,8 +2,8 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>DocuMind Ops — AI Studio</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content">
+    <title>DocuMind — Chat</title>
     <meta name="theme-color" content="#0d0f14">
     <link rel="icon" href="/static/mark.svg" type="image/svg+xml">
     <link rel="preload" href="/static/fonts/inter.woff2" as="font" type="font/woff2" crossorigin>
@@ -17,6 +17,8 @@
     <link rel="stylesheet" href="/static/images.css">
     <link rel="stylesheet" href="/static/feedback.css">
     <link rel="stylesheet" href="/static/settings.css">
+    <link rel="stylesheet" href="/static/responsive.css">
+    <link rel="stylesheet" href="/static/simple.css">
     <script defer src="/static/sidebar.js"></script>
     <script src="/static/vendor/marked.umd.js"></script>
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.22/dist/katex.min.css">
@@ -43,44 +45,42 @@
             {% if active_chat %}
                 <header class="topbar">
                     <div class="topbar-title">
-                        <button type="button" class="btn-menu" onclick="toggleSidebar(true)" title="Open chats">{{ icon('panel-left') }}</button>
-                        <span class="status-pill">Online</span>
+                        <button type="button" class="btn-menu" onclick="toggleSidebar(true)" title="Open chats" aria-controls="sidebarRail" aria-expanded="false">{{ icon('panel-left') }}</button>
                         <h2>{{ active_chat.title }}</h2>
                     </div>
                     <div class="topbar-actions">
-                        <button type="button" class="btn-ghost" onclick="toggleParams()" title="Sampling Parameters">{{ icon('sliders-horizontal') }} <span class="hide-mobile">Parameters</span></button>
-                        <button type="button" id="deleteActive" class="btn-ghost btn-danger-ghost" title="Delete this chat">{{ icon('trash-2') }} <span class="hide-mobile">Delete</span></button>
+                        <button type="button" id="moreChat" class="btn-ghost" aria-label="Chat options" aria-expanded="false" aria-controls="chatOptions">{{ icon('ellipsis') }}</button>
+                        <div id="chatOptions" hidden>
+                            <button type="button" id="paramsButton" aria-controls="paramsDrawer" aria-expanded="false">{{ icon('sliders-horizontal') }} Advanced settings</button>
+                            <button type="button" id="deleteActive">{{ icon('trash-2') }} Delete chat</button>
+                        </div>
                     </div>
                 </header>
-
-                <!-- Collapsible Sampling Parameters Drawer -->
                 <div id="paramsDrawer" class="params-drawer hidden">
-                    <label>Temperature <input form="sendForm" type="number" name="temperature" value="0.7" min="0" max="2" step="0.1"></label>
-                    <label>Top-P <input form="sendForm" type="number" name="top_p" value="0.9" min="0.1" max="1" step="0.05"></label>
-                    <label>Max Tokens <input form="sendForm" type="number" name="max_new_tokens" value="1024" min="50" max="4096" step="1"></label>
+                    <label>Creativity <input form="sendForm" type="number" name="temperature" value="0.7" min="0" max="2" step="0.1"></label>
+                    <label>Word variety <input form="sendForm" type="number" name="top_p" value="0.9" min="0.1" max="1" step="0.05"></label>
+                    <label>Answer length <input form="sendForm" type="number" name="max_new_tokens" value="1024" min="50" max="4096" step="1"></label>
                 </div>
 
                 {% include 'messages.html' %}
 
                 <footer class="composer-wrap">
                     <form id="sendForm" class="composer-shell" action="/chats/{{ active_chat.id }}/send" method="post" enctype="multipart/form-data">
-                        <div class="mode-switch">
-                            <label class="mode-tab"><input type="radio" name="mode" value="chat" {% if not documents %}checked{% endif %} onchange="updatePlaceholder('chat')"><span>{{ icon('messages-square') }} Chat</span></label>
-                            <label class="mode-tab"><input type="radio" name="mode" value="rag" {% if documents %}checked{% endif %} onchange="updatePlaceholder('rag')"><span>{{ icon('files') }} <b id="ragLabel">RAG{% if documents %} ({{ documents|length }}){% endif %}</b></span></label>
-                            <label class="mode-tab"><input type="radio" name="mode" value="agent" onchange="updatePlaceholder('agent')"><span>{{ icon('bot') }} Agent</span></label>
-                            <label class="mode-tab"><input type="radio" name="mode" value="image" onchange="updatePlaceholder('image')"><span>{{ icon('image') }} Image</span></label>
-                        </div>
+                        <input type="hidden" name="mode" value="chat">
                         <div class="composer-pill">
-                            {% include 'documents.html' %}
-                            {% include 'image_options.html' %}
-                        <div id="editNotice" hidden>
-                            <span>Editing a copy · Sends as a new message</span>
-                            <button type="button" class="message-action" title="Cancel edit" aria-label="Cancel edit">{{ icon('x') }}</button>
-                        </div>
-                        <textarea id="promptInput" name="content" rows="1" aria-label="Message DocuMind" aria-keyshortcuts="Control+/" placeholder="Ask DocuMind anything..." required></textarea>
-                        {% include 'composer_tools.html' %}
+                            <div class="composer-context">
+                                {% include 'documents.html' %}
+                                {% include 'image_options.html' %}
+                                <div id="editNotice" hidden>
+                                    <span>Editing a copy · Sends as a new message</span>
+                                    <button type="button" class="message-action" title="Cancel edit" aria-label="Cancel edit">{{ icon('x') }}</button>
+                                </div>
+                            </div>
+                            <textarea id="promptInput" name="content" rows="1" aria-label="Message DocuMind" aria-keyshortcuts="Control+/" placeholder="Ask DocuMind anything..." required></textarea>
+                            {% include 'composer_tools.html' %}
                         </div>
                     </form>
+                    <small class="accuracy-note">DocuMind can make mistakes. Check important details.</small>
                 </footer>
             {% else %}
                 <header class="topbar">
@@ -104,6 +104,7 @@
     <script defer src="/static/images.js"></script>
     <script src="/static/messages.js"></script>
     <script src="/static/feedback.js"></script>
+    <script src="/static/tools.js"></script>
     <script>
         if (input) {
             input.addEventListener('input', () => {
@@ -121,8 +122,11 @@
             });
         }
 
-        function toggleParams() {
-            document.getElementById('paramsDrawer')?.classList.toggle('hidden');
+        function toggleParams(open) {
+            const drawer = document.getElementById('paramsDrawer');
+            const visible = open ?? drawer.classList.contains('hidden');
+            drawer.classList.toggle('hidden', !visible);
+            document.getElementById('paramsButton').setAttribute('aria-expanded', String(visible));
         }
 
         const responseMode = document.getElementById('responseMode');
@@ -135,28 +139,9 @@
             interview: 'Choose a role or topic for interview practice...',
             research: 'Ask for an analysis using existing knowledge (no live search)...'
         };
-        responseMode.onchange = () => {
-            updatePlaceholder('chat');
-            input.focus();
-        };
         function updatePlaceholder(mode) {
             if (!input) return;
-            if (window.chatFiles?.pending && !['rag', 'agent'].includes(mode)) {
-                document.querySelector('input[name="mode"][value="rag"]').checked = true;
-                mode = 'rag';
-                showToast('Remove the attached files to switch modes.');
-            }
-            document.getElementById('responsePicker').hidden = mode !== 'chat' || responseMode.value === 'web';
-            document.getElementById('webToggle').hidden = mode !== 'chat';
-            document.getElementById('webToggle').setAttribute('aria-pressed', String(mode === 'chat' && responseMode.value === 'web'));
-            const model = document.getElementById('chatModel');
-            const style = responseMode.selectedOptions[0].textContent;
-            const picker = document.getElementById('responsePicker');
-            const label = model?.value ? model.selectedOptions[0].textContent + ' · ' + style : style;
-            document.getElementById('styleLabel').textContent = label;
-            document.getElementById('compactStyle').textContent = model?.value ? 'OSS' : style;
-            picker.title = 'Chat settings · ' + label;
-            picker.setAttribute('aria-label', picker.title);
+            updateToolLabel();
             const imageMode = mode === 'image';
             const shortcut = input.dataset.enter === 'newline' ? 'Ctrl / ⌘ + Enter' : 'Enter';
             document.getElementById('sendBtn').title = (imageMode ? 'Generate image' : 'Send') + ' (' + shortcut + ')';
@@ -165,10 +150,10 @@
             window.chatFiles?.render();
             if (mode === 'rag') input.placeholder = 'Ask about your uploaded documents...';
             else if (imageMode) input.placeholder = 'Describe your image, setting, lighting and colors...';
-            else if (mode === 'agent') input.placeholder = 'Give Agent a task...';
-            else input.placeholder = modeHints[responseMode.value] || 'Ask DocuMind anything...';
+            else if (mode === 'agent') input.placeholder = 'Describe what you want to do...';
+            else input.placeholder = modeHints[responseMode.value] || 'Ask anything...';
         }
-        updatePlaceholder(document.querySelector('input[name="mode"]:checked').value);
+        updatePlaceholder('chat');
 
         const sendFormEl = document.getElementById('sendForm');
         if (sendFormEl) {
@@ -180,7 +165,7 @@
 
         async function submitChat(e) {
             if (e && e.preventDefault) e.preventDefault();
-            if (document.getElementById('sendBtn')?.disabled) return false;
+            if (document.getElementById('sendBtn')?.disabled || choosingTask) return false;
             const form = document.getElementById('sendForm');
             if (!form || !input || !input.value.trim()) {
                 showToast('Please enter a message first');
@@ -193,14 +178,15 @@
                 return false;
             }
             const formData = new FormData(form);
-            if (formData.get('mode') !== 'chat') formData.delete('response_mode');
-            if (formData.get('mode') !== 'chat' || responseMode.value === 'web') formData.delete('chat_model');
             document.dispatchEvent(new Event('composer-send'));
+            formData.delete('file');
+            if (!await chooseTask(formData, form)) return false;
+            if (formData.get('mode') !== 'chat') formData.delete('response_mode');
+            if (formData.get('mode') !== 'chat' || formData.get('response_mode') === 'web') formData.delete('chat_model');
             if (formData.get('mode') !== 'image') {
                 formData.delete('image_style');
                 formData.delete('image_ratio');
             }
-            formData.delete('file');
             if (chatFiles.busy) return false;
             if (chatFiles.pending) {
                 if (!await chatFiles.upload()) return false;
@@ -268,7 +254,7 @@
                     userBubble?.remove();
                     if (!feed.querySelector('.card-msg')) welcome?.classList.remove('hidden');
                     if (!input.value) setDraft(userText);
-                    showToast(errMsg, 'error');
+                    showToast(friendlyMessage(errMsg), 'error');
                     return false;
                 }
 
@@ -282,12 +268,21 @@
                     const aiBubble = newMessage('assistant', data.reply);
                     if (data.response_mode) {
                         const option = Array.from(responseMode.options).find(item => item.value === data.response_mode);
-                        aiBubble.querySelector('.mode-badge').textContent = data.response_mode === 'agent' ? 'Agent' : option?.textContent || '';
+                        aiBubble.querySelector('.mode-badge').textContent = data.response_mode === 'agent' ? 'Task' : option?.textContent || '';
                         if (data.response_mode === 'agent' && /^\/ticket(?:\s|$)/.test(userText)) {
                             aiBubble.querySelector('.regenerate-answer')?.remove();
                         }
                     }
                     feed.querySelectorAll('.regenerate-answer').forEach(form => form.remove());
+                    if (data.file) {
+                        aiBubble.querySelector('.regenerate-answer')?.remove();
+                        const link = document.createElement('a');
+                        link.className = 'file-download';
+                        link.href = '/files/' + data.file.id;
+                        link.textContent = 'Download ' + data.file.name;
+                        link.download = data.file.name;
+                        aiBubble.querySelector('.markdown-body').after(link);
+                    }
                     if (data.image) {
                         aiBubble.querySelector('.regenerate-answer')?.remove();
                         const mdEl = aiBubble.querySelector('.markdown-body');
@@ -302,6 +297,7 @@
                     }
                     else feed.insertBefore(aiBubble, thinking);
                     feedback.complete(data.image);
+                    if (toolSelection === formData.get('selection')) selectTool('auto', false);
                     finishEditing(false);
                     if (follow && preview) scrollToLatest();
                     else if (follow) aiBubble.scrollIntoView({block:'start'});
@@ -320,7 +316,7 @@
                     if (!feed.querySelector('.card-msg')) welcome?.classList.remove('hidden');
                     if (!input.value) setDraft(userText);
                 }
-                showToast(stopped ? 'Generation stopped' : err.message || 'Connection interrupted. Please retry.', stopped ? 'info' : 'error');
+                showToast(stopped ? 'Generation stopped' : 'Connection interrupted. Please try again.', stopped ? 'info' : 'error');
             } finally {
                 feedback.finish();
                 stop.hidden = true;
@@ -342,9 +338,7 @@
                     showToast('Remove the attached file first to switch modes.');
                     return;
                 }
-                document.querySelector('input[name="mode"][value="' + mode + '"]').checked = true;
-                if (mode === 'chat') responseMode.value = 'auto';
-                updatePlaceholder(mode);
+                selectTool(mode, false);
                 if (!input.value.trim() || input.value === lastExample) {
                     input.value = lastExample = prompt;
                     input.dispatchEvent(new Event('input'));
@@ -361,5 +355,6 @@
     <script src="/static/documents.js"></script>
     <script src="/static/composer.js"></script>
     <script src="/static/settings.js"></script>
+    <script defer src="/static/viewport.js"></script>
 </body>
 </html>

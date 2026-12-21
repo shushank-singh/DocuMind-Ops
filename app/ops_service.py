@@ -34,7 +34,7 @@ def usage_summary(db, sid, days):
             .group_by(day, RequestLog.mode))
     for date, mode, count, tokens_in, tokens_out, elapsed in rows:
         daily[str(date)] += count
-        modes[mode if mode in {"web", "image", "agent", "rag"} else "chat"] += count
+        modes[mode if mode in {"web", "image", "agent", "rag", "export"} else "chat"] += count
         total += count
         inputs += tokens_in or 0
         outputs += tokens_out or 0

@@ -23,9 +23,9 @@
     function applyDefaults(values) {
         input.dataset.enter = values.enter;
         get('sendBtn').setAttribute('aria-keyshortcuts', values.enter === 'send' ? 'Enter' : 'Control+Enter Meta+Enter');
-        responseMode.value = values.style;
+        preferredStyle = values.style;
         if (get('chatModel')) get('chatModel').value = values.model;
-        updatePlaceholder(get('sendForm').elements.mode.value);
+        selectTool('auto', false);
     }
     applyAppearance(saved);
     applyDefaults(saved);
@@ -88,7 +88,7 @@
             bar.onclick = bar.onfocus = bar.onmouseenter = () => get('usageDay').textContent = bar.title;
             return bar;
         }));
-        const modes = {chat:'Chat', rag:'RAG', agent:'Agent', web:'Web', image:'Image'};
+        const modes = {chat:'Chat', rag:'Files', agent:'Tasks', web:'Web', image:'Image', export:'Downloads'};
         get('usageModes').replaceChildren(...Object.entries(modes).map(([key, label]) => {
             const badge = document.createElement('span');
             badge.textContent = label + ' · ' + number.format(data.modes[key] || 0);

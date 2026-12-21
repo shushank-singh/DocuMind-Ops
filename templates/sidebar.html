@@ -1,7 +1,7 @@
 ﻿<aside class="rail" id="sidebarRail" aria-label="Chat sidebar">
     <div class="brand">
         <img class="brand-mark" src="/static/mark.svg" alt="" width="36" height="36">
-        <h1>DocuMind <span>Ops</span></h1>
+        <h1>DocuMind</h1>
         <button type="button" class="rail-icon" id="collapseRail" aria-controls="sidebarRail" aria-expanded="true" title="Collapse sidebar">
             {{ icon('panel-left-close') }}{{ icon('panel-left-open') }}
         </button>
@@ -16,9 +16,9 @@
     </label>
     <button type="button" class="rail-icon" id="openSearch" title="Search chats (Ctrl+K)">{{ icon('search') }}</button>
     <div class="library-links">
-        <button type="button" data-gallery title="Image gallery" aria-haspopup="dialog">{{ icon('images') }}<span>Image gallery</span></button>
-        <button type="button" data-library="documents" title="Documents">{{ icon('folder-open') }}<span>Documents</span></button>
-        <button type="button" id="openMemory" title="Memory and personalization" aria-haspopup="dialog">{{ icon('brain') }}<span>Memory</span></button>
+        <button type="button" data-gallery title="Images" aria-haspopup="dialog">{{ icon('images') }}<span>Images</span></button>
+        <button type="button" data-library="documents" title="My files">{{ icon('folder-open') }}<span>My files</span></button>
+        <button type="button" id="openMemory" title="Memory and personalization" aria-haspopup="dialog">{{ icon('brain') }}<span>Personalization</span></button>
     </div>
     <nav class="session-list" id="sessionList" aria-label="Chat history">
         {% for chat in conversations %}
@@ -34,7 +34,7 @@
     </nav>
     <div class="library-links settings-link">
         <button type="button" id="openSettings" title="Settings and usage" aria-haspopup="dialog">
-            {{ icon('sliders-horizontal') }}<span>Settings &amp; usage</span>
+            {{ icon('sliders-horizontal') }}<span>Settings</span>
         </button>
     </div>
     <div id="chatActions" hidden>
@@ -48,7 +48,7 @@
 
 <dialog id="memoryDialog" aria-labelledby="memoryTitle">
     <form id="memoryForm" autocomplete="off">
-        <header><h2 id="memoryTitle">Memory</h2>
+        <header><h2 id="memoryTitle">Personalization</h2>
             <button type="button" class="rail-icon" title="Close" onclick="this.closest('dialog').close()">{{ icon('x') }}</button>
         </header>
         <label class="memory-toggle"><input type="checkbox" name="enabled"> Personalize replies across chats</label>
