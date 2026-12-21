@@ -20,7 +20,7 @@ load_dotenv(Path(__file__).resolve().parents[1] / ".env", override=False)
 from app.agent_service import run_agent
 from app.response_modes import MODES, asks_about_documents, choose_mode, use_calculator
 from app.chat_stream import stream_chat
-from app.database import ChatPin, Conversation, Document, GeneratedImage, Message, RagTurn, RequestLog, ResponseMode, get_db, init_db
+from app.database import ChatPin, Conversation, Document, DocumentChunk, GeneratedImage, Message, RagTurn, RequestLog, ResponseMode, get_db, init_db
 from app.document_answers import answer_documents
 from app.image_service import STYLES, SIZES, ImageUnavailable, generate_image, is_image_request, render_image
 from app.llm_service import chat_models, llm_service
@@ -160,7 +160,7 @@ def home(request: Request, chat_id: int | None = None, db: Session = Depends(get
             "last_active": last_active,
             "active_chat": active_chat,
             "messages": messages,
-            "documents": rag_service.filenames(db, active_chat.id),
+            "documents": document_inventory(db, active_chat.id),
             "image_styles": STYLES,
             "response_modes": MODES,
             "chat_models": chat_models(),
@@ -333,15 +333,25 @@ def regenerate_last(
     return RedirectResponse(url=f"/?chat_id={chat_id}", status_code=303)
 
 
+def document_inventory(db, chat_id):
+    rows = (db.query(Document.id, Document.filename, func.count(DocumentChunk.id))
+            .join(DocumentChunk).filter(Document.conversation_id == chat_id)
+            .group_by(Document.id, Document.filename).order_by(Document.id))
+    return [{"id": key, "name": name, "passages": count} for key, name, count in rows]
+
+
 def save_uploads(db, chat_id, files):
+    duplicates = []
     try:
         for file in files:
             if file.filename:
-                rag_service.add_document(db, chat_id, file.filename, file.file.read(MAX_BYTES + 1))
+                if not rag_service.add_document(db, chat_id, file.filename, file.file.read(MAX_BYTES + 1)):
+                    duplicates.append(file.filename)
         db.commit()
+        return duplicates
     except ValueError as exc:
         db.rollback()
-        raise HTTPException(status_code=422, detail=str(exc)) from exc
+        raise HTTPException(status_code=422, detail=f"{file.filename}: {exc}") from exc
 
 
 @app.post("/documents/upload")
@@ -352,8 +362,23 @@ def upload_document(
     sid, _ = get_session_id(request)
     if not db.query(Conversation).filter_by(id=chat_id, session_id=sid).first():
         raise HTTPException(status_code=404, detail="Chat not found")
-    save_uploads(db, chat_id, file)
+    duplicates = save_uploads(db, chat_id, file)
+    if "application/json" in request.headers.get("accept", ""):
+        return {"documents": document_inventory(db, chat_id), "duplicates": duplicates}
     return RedirectResponse(url=f"/?chat_id={chat_id}", status_code=303)
+
+
+@app.delete("/chats/{chat_id}/documents/{document_id}")
+def remove_document(request: Request, chat_id: int, document_id: int, db: Session = Depends(get_db)):
+    sid, _ = get_session_id(request)
+    document = (db.query(Document).join(Conversation)
+                .filter(Conversation.session_id == sid, Conversation.id == chat_id,
+                        Document.id == document_id).first())
+    if not document:
+        raise HTTPException(404, "Document not found in this chat.")
+    db.delete(document)
+    db.commit()
+    return {"documents": document_inventory(db, chat_id)}
 
 
 @app.post("/chats/{chat_id}/send")

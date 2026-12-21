@@ -27,6 +27,9 @@ An end-to-end **Enterprise AI Knowledge, Agent & LLMOps Platform** built with **
 - **Local LLM Inference (`app/llm_service.py`)**
   - Runs `HuggingFaceTB/SmolLM2-135M-Instruct` locally with `AutoTokenizer` chat templates, token counting, and live sampling controls (`temperature`, `top_p`, `max_new_tokens`).
 - **Document questions (`app/rag_service.py`, `app/document_answers.py`)**
+  - Choose **RAG** and drop files on the composer. Remove individual queued files with ×. **Upload** indexes the batch without asking a question. Sending a question also uploads pending files first. If indexing fails, remove the problem file and retry.
+  - Select the ready file count to review indexed passages per file or remove a document from this chat. Removal deletes its searchable text and vectors. Earlier messages and quotations remain in chat history.
+  - Use **Summarize**, **Key points** or **Compare** to draft a question. Select a numbered citation to expand the supporting quote. Scanned PDFs require OCR before upload.
   - Select one or more PDF, TXT or Markdown files with **+**, ask a question and use **RAG** for follow-ups. Expand **Documents in this chat** to check the filenames.
   - Search combines BM25 keyword matching and cosine similarity. The local setup uses MiniLM. The cloud setup uses FastEmbed with BGE Small. The first upload may download model weights. If embeddings are unavailable, keyword search still works. Set `RAG_EMBEDDINGS=0` to disable embeddings.
   - Answers include source quotes with PDF page numbers or text passage numbers. The app checks quotes against retrieved text. Review the quotes to confirm the model's interpretation.

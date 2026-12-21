@@ -266,14 +266,6 @@ body {
     border-color: var(--danger);
 }
 
-.attached-badge {
-    font-size: 0.75rem;
-    color: var(--teal);
-    background: var(--teal-soft);
-    padding: 4px 10px;
-    border-radius: 99px;
-}
-
 .toast {
     position: fixed;
     top: 70px;
@@ -289,24 +281,6 @@ body {
     box-shadow: 0 6px 24px rgba(0, 0, 0, 0.4);
 }
 
-.btn-clear-file {
-    background: none;
-    border: none;
-    color: var(--teal);
-    font-size: 1rem;
-    cursor: pointer;
-    margin-left: 6px;
-    line-height: 1;
-}
-
-/* Composer - Gemini / ChatGPT clean pill style */
-#documentList {
-    font-size: 0.85rem;
-    overflow-wrap: anywhere;
-    padding: 0 0.6rem;
-}
-#documentList summary { cursor: pointer; }
-#documentList ul { max-height: 6rem; overflow: auto; padding-left: 1.25rem; }
 .composer-wrap {
     padding: 10px 14% 24px;
 }

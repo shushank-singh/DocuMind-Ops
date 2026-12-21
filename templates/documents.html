@@ -1,0 +1,34 @@
+<section id="fileShelf" aria-label="Chat documents" hidden>
+    <script type="application/json" id="initialDocuments">{{ documents|tojson }}</script>
+    <button type="button" id="fileDrop">{{ icon('files') }}
+        <span><strong>Add files or drop them here</strong><small>PDF, TXT, MD · Up to 10 MB each</small></span>
+        {{ icon('plus') }}
+    </button>
+    <div id="readyFiles" hidden>
+        <button type="button" id="manageFiles">{{ icon('files') }} <span></span> {{ icon('chevron-down') }}</button>
+        <button type="button" id="addMore">{{ icon('plus') }} Add</button>
+    </div>
+    <div id="fileQueue" hidden>
+        <ul aria-label="Pending uploads"></ul>
+        <button type="button" id="uploadFiles">Upload</button>
+    </div>
+    <progress id="fileProgress" max="100" hidden aria-label="Upload progress"></progress>
+    <div id="fileStatus" role="status"></div>
+    <div id="filePrompts" hidden>
+        <button type="button" data-question="Summarize the uploaded documents with sources.">Summarize</button>
+        <button type="button" data-question="List the key points from my documents with sources.">Key points</button>
+        <button type="button" data-question="Compare the uploaded documents and cite each file.">Compare</button>
+    </div>
+</section>
+<dialog id="documentDialog" aria-labelledby="documentTitle">
+    <header><h2 id="documentTitle">Documents in this chat</h2>
+        <button type="button" class="rail-icon" title="Close" onclick="this.closest('dialog').close()">{{ icon('x') }}</button>
+    </header>
+    <p>RAG searches all ready files. Removing a file keeps previous answers and quotes in the chat.</p>
+    <ul></ul>
+    <div role="alert"></div>
+</dialog>
+<template id="fileRow"><li>
+    <b></b><span><strong></strong><small></small></span>
+    <button type="button" class="rail-icon">{{ icon('x') }}</button>
+</li></template>

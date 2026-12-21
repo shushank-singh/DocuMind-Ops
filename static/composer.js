@@ -70,12 +70,8 @@
     files.onchange = () => {
         const target = uploadMode || defaultUpload();
         uploadMode = null;
-        if ([...files.files].some(file => !/\.(pdf|txt|md)$/i.test(file.name) || file.size > 10 * 1024 * 1024)) {
-            clearAttachedFile();
-            showToast('Choose PDF, TXT or MD files up to 10 MB each.');
-            return;
-        }
-        onAttachFile(files, target);
+        chatFiles.add([...files.files], target);
+        files.value = '';
         input.focus();
     };
     form.ondragover = event => {
@@ -91,8 +87,7 @@
         if (!event.dataTransfer.files.length) return;
         event.preventDefault();
         if (mode() === 'image') return showToast('Switch to Chat or Agent to attach documents.');
-        files.files = event.dataTransfer.files;
-        files.onchange();
+        chatFiles.add([...event.dataTransfer.files], defaultUpload());
     };
 
     // The browser handles microphone permission and transcription. Never auto-send.

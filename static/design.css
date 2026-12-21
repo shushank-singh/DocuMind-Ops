@@ -64,6 +64,6 @@ body { -webkit-font-smoothing: antialiased; }
     align-items: center;
     gap: var(--space-2);
 }
-:is(.btn-mini, .btn-del, .btn-clear-file) .icon { width: 14px; height: 14px; }
+:is(.btn-mini, .btn-del) .icon { width: 14px; height: 14px; }
 :is(.mode-tab, .btn-ghost, .image-actions) .icon { width: 16px; height: 16px; }
 .btn-send .icon { width: 21px; height: 21px; stroke-width: 2.3; }

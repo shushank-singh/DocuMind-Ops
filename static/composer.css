@@ -58,7 +58,7 @@
 #webToggle { flex-shrink: 0; }
 #responsePicker { min-width: 0; }
 #responsePicker .icon:last-child { width: 14px; }
-#styleLabel, #compactStyle, #attachedFileName { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+#styleLabel, #compactStyle { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 #compactStyle { display: none; }
 #voiceBtn { flex-shrink: 0; border-color: transparent; padding: 0; background: transparent; }
 #voiceBtn .icon { width: 20px; height: 20px; }
@@ -97,8 +97,6 @@
 #chatPanel { padding: 16px; display: grid; gap: 12px; }
 #chatPanel label { display: grid; gap: 6px; }
 #chatPanel select { width: 100%; background: var(--bg-base); color: var(--text-main); border: 1px solid var(--border); padding: 9px; border-radius: 9px; }
-.attached-badge { display: flex; align-items: center; max-width: 100%; width: fit-content; }
-#documentList { color: var(--text-muted); font-size: .8rem; }
 @media (max-width: 560px) {
     .composer-wrap { padding: 5px 9px max(10px, env(safe-area-inset-bottom)); }
     .composer-shell { gap: 8px; }

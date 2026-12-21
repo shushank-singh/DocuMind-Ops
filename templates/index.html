@@ -13,6 +13,7 @@
     <link rel="stylesheet" href="/static/welcome.css">
     <link rel="stylesheet" href="/static/messages.css">
     <link rel="stylesheet" href="/static/composer.css">
+    <link rel="stylesheet" href="/static/documents.css">
     <script defer src="/static/sidebar.js"></script>
     <script src="/static/vendor/marked.umd.js"></script>
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.22/dist/katex.min.css">
@@ -64,10 +65,7 @@
                             <label class="mode-tab"><input type="radio" name="mode" value="image" onchange="updatePlaceholder('image')"><span>{{ icon('image') }} Image</span></label>
                         </div>
                         <div class="composer-pill">
-                            <span id="attachedFileBadge" class="attached-badge hidden">
-                                <span id="attachedFileName"></span>
-                                <button type="button" class="btn-clear-file" onclick="clearAttachedFile()" title="Remove file">{{ icon('x') }}</button>
-                            </span>
+                            {% include 'documents.html' %}
                         <div id="imageOptions" hidden>
                             <label>Style
                                 <select name="image_style">{% for style in image_styles %}<option>{{ style }}</option>{% endfor %}</select>
@@ -76,10 +74,6 @@
                                 <select name="image_ratio">{% for ratio in image_ratios %}<option>{{ ratio }}</option>{% endfor %}</select>
                             </label>
                         </div>
-                        <details id="documentList" {% if not documents %}hidden{% endif %}>
-                            <summary>Documents in this chat</summary>
-                            <ul>{% for name in documents %}<li>{{ name }}</li>{% endfor %}</ul>
-                        </details>
                         <div id="editNotice" hidden>
                             <span>Editing a copy · Sends as a new message</span>
                             <button type="button" class="message-action" title="Cancel edit" aria-label="Cancel edit">{{ icon('x') }}</button>
@@ -154,7 +148,7 @@
         };
         function updatePlaceholder(mode) {
             if (!input) return;
-            if (document.getElementById('fileInput').files.length && !['rag', 'agent'].includes(mode)) {
+            if (window.chatFiles?.pending && !['rag', 'agent'].includes(mode)) {
                 document.querySelector('input[name="mode"][value="rag"]').checked = true;
                 mode = 'rag';
                 showToast('Remove the attached files to switch modes.');
@@ -173,7 +167,7 @@
             const imageMode = mode === 'image';
             document.getElementById('imageOptions').hidden = !imageMode;
             document.querySelector('.btn-attach').hidden = imageMode;
-            if (imageMode) clearAttachedFile();
+            window.chatFiles?.render();
             if (mode === 'rag') input.placeholder = 'Ask about your uploaded documents...';
             else if (imageMode) input.placeholder = 'Describe your image, setting, lighting and colors...';
             else if (mode === 'agent') input.placeholder = 'Give Agent a task...';
@@ -207,20 +201,29 @@
                 formData.delete('image_style');
                 formData.delete('image_ratio');
             }
-            if (!document.getElementById('fileInput').files.length) formData.delete('file');
+            formData.delete('file');
+            if (chatFiles.busy) return false;
+            if (chatFiles.pending) {
+                if (!await chatFiles.upload()) return false;
+            } else if (formData.get('mode') === 'rag' && !chatFiles.count) {
+                showToast('Add a document to ask about it.');
+                return false;
+            }
             document.querySelectorAll('#paramsDrawer input').forEach(p => {
                 if (p.name) formData.set(p.name, p.value);
             });
 
-            input.value = '';
-            input.style.height = 'auto';
-            clearAttachedFile();
+            if (input.value.trim() === userText) {
+                input.value = '';
+                input.style.height = 'auto';
+            }
 
             const welcome = document.getElementById('welcomeStage');
             if (welcome) welcome.classList.add('hidden');
 
             const thinking = document.getElementById('thinkingIndicator');
             if (thinking) thinking.lastChild.textContent = formData.get('mode') === 'image' ? ' Creating image...'
+                : formData.get('mode') === 'rag' ? ' Searching documents...'
                 : formData.get('mode') === 'agent' ? ' Working on your task...'
                 : formData.get('response_mode') === 'web' && !formData.has('file') ? ' Searching the web...'
                 : ' DocuMind is thinking...';
@@ -280,16 +283,6 @@
                     form.action = `/chats/${data.chat_id}/send`;
                     updateActiveChat(data.chat_id, data.title);
                 }
-                if (data.documents?.length) {
-                    const details = document.getElementById('documentList');
-                    details.hidden = false;
-                    details.querySelector('ul').replaceChildren(...data.documents.map(name => {
-                        const li = document.createElement('li');
-                        li.textContent = name;
-                        return li;
-                    }));
-                    document.getElementById('ragLabel').textContent = 'RAG (' + data.documents.length + ')';
-                }
 
                 if (feed && data.reply) {
                     const follow = jumpLatest.hidden;
@@ -348,7 +341,7 @@
             card.addEventListener('click', () => {
                 const { mode, prompt } = card.dataset;
                 const files = document.getElementById('fileInput');
-                if (files.files.length && mode !== 'rag') {
+                if (chatFiles.pending && mode !== 'rag') {
                     showToast('Remove the attached file first to switch modes.');
                     return;
                 }
@@ -361,32 +354,14 @@
                     input.select();
                 }
                 input.focus();
-                if (mode === 'rag' && !files.files.length && document.getElementById('documentList').hidden) {
+                if (mode === 'rag' && !chatFiles.pending && !chatFiles.count) {
                     files.click();
                 }
             });
         });
 
-        function onAttachFile(fileInput, mode) {
-            const badge = document.getElementById('attachedFileBadge');
-            const nameEl = document.getElementById('attachedFileName');
-            if (fileInput.files && fileInput.files[0]) {
-                nameEl.textContent = fileInput.files.length > 1 ? fileInput.files.length + ' files' : fileInput.files[0].name;
-                badge.classList.remove('hidden');
-                document.querySelector('input[name="mode"][value="' + mode + '"]').checked = true;
-                updatePlaceholder(mode);
-                showToast('Attached ' + nameEl.textContent);
-            } else {
-                badge.classList.add('hidden');
-            }
-        }
-
-        function clearAttachedFile() {
-            const fileInput = document.getElementById('fileInput');
-            if (fileInput) fileInput.value = '';
-            document.getElementById('attachedFileBadge')?.classList.add('hidden');
-        }
     </script>
+    <script src="/static/documents.js"></script>
     <script src="/static/composer.js"></script>
 </body>
 </html>

@@ -112,6 +112,30 @@ class DocumentTests(unittest.TestCase):
         self.assertNotIn("Incorrect answer", fallback["reply"])
         self.assertIn("Pickup is Tuesday", fallback["reply"])
 
+    def test_inventory_and_session_scoped_removal(self):
+        def upload(name, content):
+            return self.client.post("/documents/upload", data={"chat_id": self.chat},
+                                    headers={"Accept": "application/json"}, files={"file": (name, content)})
+
+        first = upload("pickup.md", b"Pickup Monday").json()
+        doc = first["documents"][0]
+        self.assertEqual((doc["name"], doc["passages"]), ("pickup.md", 1))
+        duplicate = upload("copy.txt", b"Pickup Monday").json()
+        self.assertEqual(duplicate["duplicates"], ["copy.txt"])
+        self.assertEqual(duplicate["documents"], first["documents"])
+        self.assertIn("bad.txt", upload("bad.txt", b" ").json()["detail"])
+        second = upload("other.txt", b"Train timetable").json()["documents"][1]
+        url = f"/chats/{self.chat}/documents/{doc['id']}"
+        other = TestClient(main.app)
+        self.addCleanup(other.close)
+        self.assertEqual(other.delete(url).status_code, 404)
+        self.assertEqual(self.client.delete(f"/chats/0/documents/{doc['id']}").status_code, 404)
+        self.assertEqual(self.client.delete(url).json()["documents"], [second])
+        self.assertEqual(self.client.delete(url).status_code, 404)
+        with self.session() as db:
+            self.assertEqual(db.query(DocumentChunk).count(), 1)
+            self.assertFalse(self.service.search(db, self.chat, "pickup"))
+
     def test_atomic_upload(self):
         for bad in [("empty.txt", b" "), ("bad.exe", b"bad"), ("bad.pdf", b"broken")]:
             response = self.ask("Summary", [("a.md", b"Valid note"), bad])

@@ -34,6 +34,53 @@ async function copyContent(button, text) {
     }
 }
 
+function connectCitations(body, list) {
+    const sources = new Map();
+    for (const item of list.children) {
+        const id = item.textContent.match(/^\[(\d+)\]/)?.[1];
+        const codes = item.querySelectorAll('code');
+        if (!id || codes.length !== 2) continue;
+        const details = document.createElement('details');
+        const summary = document.createElement('summary');
+        const quote = document.createElement('blockquote');
+        quote.textContent = codes[1].textContent;
+        codes[1].remove();
+        summary.textContent = item.textContent.replace(/\s*—\s*$/, '');
+        details.append(summary, quote);
+        item.replaceChildren(details);
+        sources.set(id, details);
+    }
+    if (!sources.size) return;
+    const walker = document.createTreeWalker(body, NodeFilter.SHOW_TEXT);
+    const nodes = [];
+    while (walker.nextNode()) {
+        const node = walker.currentNode;
+        if (!node.parentElement.closest('a,button,pre,code,.source-list,.katex') && /\[\d+\]/.test(node.data)) nodes.push(node);
+    }
+    for (const node of nodes) {
+        const fragment = document.createDocumentFragment();
+        for (const part of node.data.split(/(\[\d+\])/)) {
+            const target = sources.get(part.slice(1, -1));
+            if (!target || !/^\[\d+\]$/.test(part)) {
+                fragment.append(part);
+                continue;
+            }
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.className = 'citation-link';
+            button.textContent = part;
+            button.title = target.firstChild.textContent;
+            button.onclick = () => {
+                target.open = true;
+                target.firstChild.focus({preventScroll: true});
+                target.scrollIntoView({block: 'nearest'});
+            };
+            fragment.append(button);
+        }
+        node.replaceWith(fragment);
+    }
+}
+
 function formatAnswer(body, text) {
     renderMessage(body, text);
     if (!window.marked || !window.DOMPurify) {
@@ -53,6 +100,7 @@ function formatAnswer(body, text) {
         if (p.textContent.trim() === 'Sources' && p.nextElementSibling?.tagName === 'UL') {
             p.classList.add('source-heading');
             p.nextElementSibling.classList.add('source-list');
+            connectCitations(body, p.nextElementSibling);
         }
     }
 }
