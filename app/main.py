@@ -309,7 +309,12 @@ def regenerate_last(
         history = build_history(messages[:-1])
         options = dict(temperature=temperature, top_p=top_p, max_new_tokens=max_new_tokens)
         saved_mode = previous.response_mode.name if previous and previous.response_mode else None
-        if saved_mode == "web":
+        if saved_mode == "agent":
+            if messages[-1].content.split(maxsplit=1)[:1] == ["/ticket"]:
+                return RedirectResponse(url=f"/?chat_id={chat_id}", status_code=303)
+            result = run_agent(messages[-1].content, db, chat=chat, history=history,
+                               temperature=temperature, max_new_tokens=max_new_tokens)
+        elif saved_mode == "web":
             result = answer_web(llm_service, messages[-1].content, **options)
         elif messages[-1].rag_turn:
             result = answer_documents(rag_service, db, chat_id, messages[-1].content, history, **options)
@@ -403,12 +408,12 @@ def send_message(
         save_uploads(db, chat_id, file)
         use_rag = True
 
-    use_agent = not attached and (use_agent or mode == "agent")
+    use_agent = use_agent or mode == "agent"
     use_rag = use_rag or (mode == "rag")
     if mode == "chat" and response_mode == "auto" and asks_about_documents(clean_text):
         use_rag = True
     resolved_mode = "agent" if use_agent else ("rag" if use_rag else "chat")
-    wants_image = not use_rag and (mode == "image" or (response_mode == "auto" and is_image_request(clean_text)))
+    wants_image = not use_agent and not use_rag and (mode == "image" or (response_mode == "auto" and is_image_request(clean_text)))
     start_time = time.perf_counter()
     # A repeated prompt can have new history, new documents or tool side effects.
     history = build_history(past_messages)
@@ -420,6 +425,7 @@ def send_message(
             image = request_image(clean_text, image_style, image_ratio)
             result = {"reply": f"{image.style} · {image.ratio}", "input_tokens": 0, "output_tokens": 0}
         elif use_agent:
+            selected = "agent"
             result = run_agent(
                 clean_text, db=db, chat=chat, history=history,
                 temperature=temperature, max_new_tokens=max_new_tokens,
@@ -470,7 +476,7 @@ def send_message(
     final_reply = result["reply"]
 
     user_msg = Message(conversation_id=chat_id, role="user", content=clean_text)
-    if "sources" in result and selected != "web":
+    if "sources" in result and selected not in ("web", "agent"):
         user_msg.rag_turn = RagTurn()
     assistant_msg = Message(
         conversation_id=chat_id,
@@ -494,6 +500,7 @@ def send_message(
     if wants_json:
         resp = JSONResponse({"reply": final_reply, "title": chat.title, "chat_id": chat.id,
                              "response_mode": selected,
+                             "tools": result.get("tools", []),
                              "image": {"id": image.message_id, "url": image.url,
                                        "prompt": image.prompt} if image else None,
                              "sources": result.get("sources", []),

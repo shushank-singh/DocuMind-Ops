@@ -2,7 +2,7 @@
 <article class="card-msg {{ role }}" {% if msg %}id="message-{{ msg.id }}"{% endif %} aria-label="{{ 'You' if role == 'user' else 'DocuMind' }}">
     {% if role == 'assistant' %}
     <header class="message-author"><img src="/static/mark.svg" alt="" width="25" height="25">DocuMind <span>Ops</span>
-        <small class="mode-badge">{% if msg and msg.response_mode %}{{ response_modes[msg.response_mode.name] }}{% endif %}</small>
+        <small class="mode-badge">{% if msg and msg.response_mode %}{{ 'Agent' if msg.response_mode.name == 'agent' else response_modes[msg.response_mode.name] }}{% endif %}</small>
     </header>
     {% endif %}
     <div class="markdown-body">{{ msg.content if msg else '' }}</div>
@@ -33,7 +33,8 @@
 </template>
 <section class="feed" id="messageFeed" aria-label="Conversation">
     {% for msg in messages %}
-        {{ message(msg.role, msg, loop.last) }}
+        {% set ticket = msg.response_mode and msg.response_mode.name == 'agent' and loop.index0 > 0 and messages[loop.index0-1].content.split()[:1] == ['/ticket'] %}
+        {{ message(msg.role, msg, loop.last and not ticket) }}
     {% else %}
         {% include 'welcome.html' %}
     {% endfor %}

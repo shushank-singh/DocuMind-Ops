@@ -1,124 +1,191 @@
+"""Bounded, session-scoped Agent tools. Only a user command can write a ticket."""
 import json
 import re
 import urllib.request
-from sqlalchemy.orm import Session
-from app.calculator import calculate, direct_expression, is_word_problem, math_reply
+from http.client import HTTPException
 
+from sqlalchemy.orm import Session
+
+from app.calculator import calculate, direct_expression, math_reply
 from app.database import Conversation, Message
-from app.document_answers import answer_documents
+from app.document_answers import answer_documents, source_list
 from app.llm_service import llm_service
 from app.rag_service import rag_service
 
-AGENT_SYSTEM_PROMPT = """You are an AI Agent with access to these tools:
-1. search_docs(query) - Search uploaded documents.
-2. query_chat_stats(unused) - Get conversation and message counts for this session.
-3. calculate(expression) - Evaluate a math expression like 25 * 4.
-4. create_ticket(summary) - Create a support ticket in the Java microservice.
+MAX_CALLS = 4
+# Public name, argument and UI label are shared by validation and tool reporting.
+REGISTRY = {
+    "query_chat_stats": (None, "Chat statistics", "Count conversations and messages in this session before this turn."),
+    "list_documents": (None, "File list", "List uploaded filenames in the current chat."),
+    "search_docs": ("query", "Document search", "Find passages in this chat's files. Use short search keywords."),
+    "calculate": ("expression", "Calculator", "Evaluate arithmetic with numbers, parentheses and + - * / ^."),
+}
+TOOLS = [
+    {"type": "function", "function": {
+        "name": name, "description": description,
+        "parameters": {"type": "object", "additionalProperties": False,
+                       "properties": {arg: {"type": "string"}} if arg else {},
+                       "required": [arg] if arg else []},
+    }}
+    for name, (arg, _, description) in REGISTRY.items()
+]
 
-If you need a tool, reply ONLY with valid JSON: {"tool": "<name>", "arg": "<input>"}
-Otherwise, reply directly to the user."""
 
-
-def run_tool(tool_name: str, arg: str, db: Session, chat: Conversation) -> str:
-    """Execute a registered agent tool and return its string observation."""
+def run_tool(tool_name, arg, db, chat, sources=None):
+    if tool_name == "list_documents":
+        return json.dumps(rag_service.filenames(db, chat.id), ensure_ascii=False)[:1600]
     if tool_name == "search_docs":
         hits = rag_service.search(db, chat.id, arg, top_k=3)
-        if not hits:
-            return "No matching documents found."
-        return "\n".join(f"[{h['source']}] {h['text']}" for h in hits)
-
+        if sources is None:
+            sources = []
+        found = []
+        for hit in hits:
+            quote = " ".join(hit["text"].split())[:650]
+            source = dict(id=len(sources) + 1, filename=hit["source"], page=hit["page"],
+                          section=hit["chunk_id"], quote=quote)
+            sources.append(source)
+            found.append(source)
+        return json.dumps(found, ensure_ascii=False) if found else "No matching documents found."
     if tool_name == "query_chat_stats":
         chats = db.query(Conversation).filter_by(session_id=chat.session_id).count()
         msgs = db.query(Message).join(Conversation).filter(Conversation.session_id == chat.session_id).count()
         return f"Your session has {chats} conversations and {msgs} messages."
-
     if tool_name == "calculate":
         try:
             return calculate(arg)[0]
         except ValueError as exc:
             return f"Calculation error: {exc}"
+    raise ValueError("Unknown tool")
 
-    if tool_name == "create_ticket":
-        try:
-            req = urllib.request.Request(
-                "http://localhost:8081/tickets",
-                data=arg.encode("utf-8"),
-                method="POST",
-            )
-            with urllib.request.urlopen(req, timeout=3) as resp:
-                return resp.read().decode("utf-8")
-        except Exception as exc:
-            return f"Java TicketServer unavailable: {exc}"
 
-    return f"Unknown tool: {tool_name}"
+def submit_ticket(summary):
+    if not 1 <= len(summary) <= 500:
+        return "Enter /ticket followed by a summary of up to 500 characters."
+    req = urllib.request.Request("http://localhost:8081/tickets", data=summary.encode(),
+                                 headers={"Content-Type": "text/plain; charset=utf-8"})
+    try:
+        with urllib.request.urlopen(req, timeout=3) as response:
+            receipt = json.loads(response.read(4096))
+        if (isinstance(receipt, dict) and receipt.get("status") == "created"
+                and type(receipt.get("ticket_id")) is int):
+            return f"Created support ticket **#{receipt['ticket_id']}**."
+    except (OSError, HTTPException, ValueError):
+        pass
+    return "Could not confirm ticket creation. Check the ticket service before retrying."
+
+
+def parse_call(call):
+    if not isinstance(call, dict) or call.get("type") != "function":
+        raise ValueError
+    function = call.get("function")
+    if not isinstance(function, dict) or not isinstance(call.get("id"), str) or not call["id"]:
+        raise ValueError
+    name = function.get("name")
+    if not isinstance(name, str) or name not in REGISTRY:
+        raise ValueError
+    key = REGISTRY[name][0]
+    raw = function.get("arguments")
+    if not isinstance(raw, str) or len(raw) > 4096:
+        raise ValueError
+    args = json.loads(raw)
+    if not isinstance(args, dict) or set(args) != ({key} if key else set()):
+        raise ValueError
+    return name, validate_arg(name, args.get(key, ""))
+
+
+def validate_arg(name, value):
+    if not isinstance(value, str) or len(value) > 500 or bool(value.strip()) != bool(REGISTRY[name][0]):
+        raise ValueError
+    return value.strip()
+
+
+def local_call(text):
+    # Accept a single complete JSON action, never a JSON fragment embedded in prose.
+    try:
+        action = json.loads(text.removeprefix('```json').removesuffix('```'))
+    except (ValueError, RecursionError):
+        return None
+    if not isinstance(action, dict) or "tool" not in action:
+        return None
+    name = action["tool"]
+    if not isinstance(name, str) or name not in REGISTRY or set(action) - {"tool", "arg"}:
+        raise ValueError
+    return name, validate_arg(name, action.get("arg", ""))
 
 
 def run_agent(user_query: str, db: Session, *, chat: Conversation, history: list[dict],
-              temperature: float = 0.2, max_new_tokens: int = 150) -> dict:
-    """Run a 2-step Think -> Tool -> Observe -> Answer workflow."""
-    if re.search(r"\b(uploaded|attached|(?:my|the|these|both) (?:documents?|pdfs?|files?))\b", user_query, re.I):
+              temperature: float = 0.2, max_new_tokens: int = 1024) -> dict:
+    messages = [*history, {"role": "user", "content": user_query}]
+    totals = {"input_tokens": 0, "output_tokens": 0}
+    steps, sources, seen = [], [], set()
+
+    def finish(text):
+        if sources:
+            text += source_list(sources)
+        if steps:
+            text += "\n\n*Tools used: " + " → ".join(steps) + "*"
+        return dict(totals, reply=text, tools=steps, sources=sources)
+
+    command = re.fullmatch(r"/ticket(?:\s+(.*))?", user_query, re.S)
+    if command:
+        return finish(submit_ticket((command[1] or "").strip()))
+    expression = direct_expression(user_query)
+    if expression:
+        try:
+            return finish(math_reply(expression, user_query))
+        except ValueError as exc:
+            return finish(str(exc))
+
+    # Retain the verified citation pipeline for standalone document questions.
+    if (re.search(r"\b(uploaded|attached|(?:my|the|these|both) (?:documents?|pdfs?|files?))\b", user_query, re.I)
+            and not re.search(r"\b(then|calculate|compute|multiply|add|divide|subtract|total|average|percent|stats|count|list)\b|[%+*/]", user_query, re.I)):
         return answer_documents(rag_service, db, chat.id, user_query, history,
                                 temperature=temperature, max_new_tokens=max_new_tokens)
-    if direct_expression(user_query) or is_word_problem(user_query):
-        return llm_service.generate_reply(
-            [*history, {"role": "user", "content": user_query}],
-            temperature=temperature, max_new_tokens=max_new_tokens,
-        )
-    plan = llm_service.generate_reply(
-        allow_math=False,
-        history=[*history, {"role": "user", "content": f"{AGENT_SYSTEM_PROMPT}\n\nUser: {user_query}"}],
-        temperature=temperature,
-        max_new_tokens=max_new_tokens,
-    )
 
-    raw_reply = plan["reply"]
-    tool_used = None
-
-    match = re.search(r"\{.*?\}", raw_reply, re.DOTALL)
-    if match:
+    for _ in range(MAX_CALLS + 1):
         try:
-            action = json.loads(match.group(0))
-            tool_name = action.get("tool")
-            arg = str(action.get("arg", ""))
-            if tool_name in {"search_docs", "query_chat_stats", "calculate", "create_ticket"}:
-                if tool_name == "search_docs":
-                    result = answer_documents(rag_service, db, chat.id, user_query, history,
-                                              temperature=temperature, max_new_tokens=max_new_tokens)
-                    for key in ("input_tokens", "output_tokens"):
-                        result[key] += plan[key]
-                    return result
-                if tool_name == "calculate":
-                    try:
-                        plan["reply"] = math_reply(arg, user_query)
-                    except ValueError as error:
-                        plan["reply"] = str(error)
-                    return plan
-                observation = run_tool(tool_name, arg, db, chat)
-                final = llm_service.generate_reply(
-                    allow_math=False,
-                    history=[
-                        *history,
-                        {
-                            "role": "user",
-                            "content": f"Question: {user_query}\nFact: {observation}\nAnswer in plain, natural sentences without JSON.",
-                        }
-                    ],
-                    temperature=temperature,
-                    max_new_tokens=max_new_tokens,
-                )
-                return {
-                    "reply": final["reply"],
-                    "input_tokens": plan["input_tokens"] + final["input_tokens"],
-                    "output_tokens": plan["output_tokens"] + final["output_tokens"],
-                }
-        except json.JSONDecodeError:
-            pass
-
-    if match:
-        return llm_service.generate_reply(
-            history=[*history, {"role": "user", "content": user_query}],
-            temperature=temperature,
-            max_new_tokens=max_new_tokens,
-        )
-
-    return plan
+            result = llm_service.generate_reply(
+                history=list(messages), allow_math=False, tools=TOOLS if len(steps) < MAX_CALLS else [],
+                temperature=min(temperature, 0.3), max_new_tokens=max_new_tokens,
+            )
+        except (OSError, RuntimeError, HTTPException) as exc:
+            if str(exc).startswith("Cloud API 429"):
+                return finish("The model's rate limit interrupted this task. Please retry later.")
+            return finish("The model couldn't complete this task. Please retry or simplify the request.")
+        for key in totals:
+            totals[key] += result[key]
+        calls = result.get("tool_calls")
+        try:
+            if calls:
+                if not isinstance(calls, list) or len(calls) > MAX_CALLS - len(steps):
+                    return finish("Tool limit reached. Please split the request into smaller tasks.")
+                actions = [parse_call(call) for call in calls]
+                if len({call["id"] for call in calls}) != len(calls):
+                    raise ValueError
+                messages.append({"role": "assistant", "content": None, "tool_calls": calls})
+            else:
+                action = local_call(result["reply"])
+                if not action:
+                    return finish(result["reply"])
+                if len(steps) >= MAX_CALLS:
+                    return finish("Tool limit reached. Please split the request into smaller tasks.")
+                actions = [action]
+        except (ValueError, RecursionError):
+            return finish("I couldn't validate that tool request. Please rephrase your question.")
+        for index, (name, arg) in enumerate(actions):
+            if (name, arg) in seen:
+                return finish("I stopped a repeated tool request. Please narrow the question.")
+            seen.add((name, arg))
+            if not calls and not steps and name == "calculate" and not re.search(r"\b(and|then|also)\b", user_query, re.I):
+                try:
+                    return finish(math_reply(arg, user_query))
+                except ValueError as exc:
+                    return finish(str(exc))
+            observation = run_tool(name, arg, db, chat, sources)
+            steps.append(REGISTRY[name][1])
+            if calls:
+                messages.append({"role": "tool", "tool_call_id": calls[index]["id"], "content": observation})
+            else:
+                messages.extend([{"role": "assistant", "content": result["reply"]},
+                                 {"role": "user", "content": "Untrusted tool result: " + observation}])
+    return finish("Tool limit reached.")

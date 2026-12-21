@@ -128,6 +128,44 @@ class MemoryTests(unittest.TestCase):
         self.send(self.b, "Which color?", mode="agent")
         self.assertEqual(len(self.context()), 1)
 
+    def test_agent_document_calculation(self):
+        def call(name, **args):
+            return {"reply": "", "input_tokens": 2, "output_tokens": 3, "tool_calls": [
+                {"id": name, "type": "function", "function": {"name": name, "arguments": json.dumps(args)}}]}
+        self.model.side_effect = [call("search_docs", query="tuition"),
+                                  call("calculate", expression="250*2"),
+                                  {"reply": "Total: 500 [1]", "input_tokens": 4, "output_tokens": 2}]
+        data = self.a.post("/chats/0/send", headers={"Accept": "application/json"},
+                           data={"mode": "agent", "content": "Find tuition in my file then double it"},
+                           files={"file": ("fees.txt", b"Tuition is 250 per term.")}).json()
+        self.assertEqual(data["tools"], ["Document search", "Calculator"])
+        self.assertEqual(data["sources"][0]["filename"], "fees.txt")
+        self.assertEqual(data["response_mode"], "agent")
+        self.assertIn("fees.txt", data["reply"])
+        self.assertEqual(self.context()[-1], "500")
+        self.assertEqual(self.model.call_args.kwargs["history"][-1]["tool_call_id"], "calculate")
+        with self.session() as db:
+            log = db.query(main.RequestLog).one()
+            self.assertEqual((log.input_tokens, log.output_tokens), (8, 8))
+        self.model.side_effect = None
+        self.a.post(f"/chats/{data['chat_id']}/regenerate", follow_redirects=False)
+        self.assertTrue(self.model.call_args.kwargs["tools"])
+        self.model.side_effect = [call("list_documents"), self.model.return_value]
+        self.send(self.b, "List files", data["chat_id"], "agent")
+        self.assertEqual(self.context()[-1], "[]")
+
+    @patch("app.agent_service.urllib.request.urlopen")
+    def test_ticket_requires_user_command(self, post):
+        self.model.return_value["reply"] = '{"tool":"create_ticket","arg":"untrusted"}'
+        self.send(self.a, "Help", mode="agent")
+        post.assert_not_called()
+        post.return_value = BytesIO(b'{"status":"created","ticket_id":12}')
+        chat = self.send(self.a, "/ticket Login failed", mode="agent")
+        self.assertIn("#12", self.a.get(f"/?chat_id={chat}").text)
+        self.a.post(f"/chats/{chat}/regenerate", follow_redirects=False)
+        post.assert_called_once()
+        self.assertEqual(post.call_args.args[0].data, b"Login failed")
+
     def test_response_mode_regeneration(self):
         result = self.a.post("/chats/0/send", headers={"Accept": "application/json"},
                              data={"content": "Explain Python", "response_mode": "learning"}).json()

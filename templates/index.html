@@ -173,7 +173,7 @@
             if (imageMode) clearAttachedFile();
             if (mode === 'rag') input.placeholder = 'Ask about your uploaded documents...';
             else if (imageMode) input.placeholder = 'Describe your image, setting, lighting and colors...';
-            else if (mode === 'agent') input.placeholder = 'Ask Agent to calculate, check DB, or create tickets...';
+            else if (mode === 'agent') input.placeholder = 'Combine file searches, chat counts and calculations. /ticket sends a ticket.';
             else input.placeholder = modeHints[responseMode.value] || 'Ask DocuMind anything...';
         }
         updatePlaceholder(document.querySelector('input[name="mode"]:checked').value);
@@ -216,6 +216,7 @@
 
             const thinking = document.getElementById('thinkingIndicator');
             if (thinking) thinking.lastChild.textContent = formData.get('mode') === 'image' ? ' Creating image...'
+                : formData.get('mode') === 'agent' ? ' Working on your task...'
                 : formData.get('response_mode') === 'web' && !formData.has('file') ? ' Searching the web...'
                 : ' DocuMind is thinking...';
             let userBubble;
@@ -290,7 +291,10 @@
                     const aiBubble = newMessage('assistant', data.reply);
                     if (data.response_mode) {
                         const option = Array.from(responseMode.options).find(item => item.value === data.response_mode);
-                        aiBubble.querySelector('.mode-badge').textContent = option?.textContent || '';
+                        aiBubble.querySelector('.mode-badge').textContent = data.response_mode === 'agent' ? 'Agent' : option?.textContent || '';
+                        if (data.response_mode === 'agent' && /^\/ticket(?:\s|$)/.test(userText)) {
+                            aiBubble.querySelector('.regenerate-answer')?.remove();
+                        }
                     }
                     feed.querySelectorAll('.regenerate-answer').forEach(form => form.remove());
                     if (data.image) {
@@ -364,9 +368,10 @@
             if (fileInput.files && fileInput.files[0]) {
                 nameEl.textContent = fileInput.files.length > 1 ? fileInput.files.length + ' files' : fileInput.files[0].name;
                 badge.classList.remove('hidden');
-                const ragRadio = document.querySelector('input[name="mode"][value="rag"]');
-                if (ragRadio) ragRadio.checked = true;
-                updatePlaceholder('rag');
+                if (!document.querySelector('input[name="mode"][value="agent"]').checked) {
+                    document.querySelector('input[name="mode"][value="rag"]').checked = true;
+                    updatePlaceholder('rag');
+                }
                 showToast('Attached ' + nameEl.textContent);
             } else {
                 badge.classList.add('hidden');

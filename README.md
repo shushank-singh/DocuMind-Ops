@@ -32,7 +32,10 @@ An end-to-end **Enterprise AI Knowledge, Agent & LLMOps Platform** built with **
   - Prompts go to an external image provider. If `HF_TOKEN` is set, the app tries Hugging Face first. It uses Pollinations otherwise or if Hugging Face fails. Set `POLLINATIONS_API_KEY` on the server for authenticated requests. Public access can be limited. Keep keys out of source control.
   - Images are stored with the chat in the database. Deleting the chat deletes its images. The app fits output to the chosen dimensions, which can crop edges.
 - **AI Agent & Tool Use (`app/agent_service.py`)**
-  - ReAct-style agent loop with `search_docs`, `query_chat_stats`, `calculate`, and `create_ticket` tools.
+  - Choose **Agent** and try “Count my messages, then multiply that count by 17.” Counts cover this browser session before the current turn. Attach a file and try “Find the monthly fee in my file, then calculate the annual cost.”
+  - The cloud model uses native function calls. Local models can request a tool with JSON. Each turn allows up to four calls across `list_documents`, `search_docs`, `query_chat_stats` and `calculate`. A task can use up to five model requests. File access is limited to the current chat.
+  - Multi-step answers show the tools used and retrieved excerpts. Check the excerpts against the answer. Standalone document questions retain the existing citation checks.
+  - To submit a ticket, send `/ticket Login fails after password reset` in Agent mode. This sends the summary directly to the optional Java service. The model cannot submit tickets and regenerating a reply never resends one.
 - **LLMOps & Monitoring (`app/ops_service.py`, `ops_dashboard.py`, `Dockerfile`)**
   - In-memory TTL response caching, sliding-window rate limiting, latency/token logging, a **Flask** monitoring dashboard, and Docker support.
 - **Fine-Tuning, Evaluation & Java Microservice (`finetune_lora.py`, `evaluate_rag.py`, `java-ticket-service/TicketServer.java`)**
@@ -45,7 +48,7 @@ An end-to-end **Enterprise AI Knowledge, Agent & LLMOps Platform** built with **
    pip install -r requirements.txt
    ```
 
-2. **Start the Java Ticket Microservice (optional, for agent `create_ticket` tool):**
+2. **Start the Java Ticket Microservice (optional, for the Agent `/ticket` command):**
    ```powershell
    java java-ticket-service/TicketServer.java
    ```
