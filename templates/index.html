@@ -205,7 +205,7 @@
             formData.delete('file');
             if (!await chooseTask(formData, form)) return false;
             if (formData.get('mode') !== 'chat') formData.delete('response_mode');
-            if (formData.get('mode') !== 'chat' || formData.get('response_mode') === 'web') formData.delete('chat_model');
+            if (!['chat', 'rag'].includes(formData.get('mode')) || formData.get('response_mode') === 'web') formData.delete('chat_model');
             if (formData.get('mode') !== 'image') {
                 formData.delete('image_style');
                 formData.delete('image_ratio');
@@ -297,6 +297,10 @@
                         if (data.response_mode === 'agent' && /^\/ticket(?:\s|$)/.test(userText)) {
                             aiBubble.querySelector('.regenerate-answer')?.remove();
                         }
+                    }
+                    if (data.model_label) {
+                        const badge = aiBubble.querySelector('.mode-badge');
+                        badge.textContent = [badge.textContent.trim(), data.model_label].filter(Boolean).join(' · ');
                     }
                     feed.querySelectorAll('.regenerate-answer').forEach(form => form.remove());
                     if (data.file) {

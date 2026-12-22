@@ -24,7 +24,7 @@ from app.database import ChatPin, Conversation, Document, DocumentChunk, Generat
 from app.document_answers import answer_documents
 from app.image_service import (STYLES, SIZES, ImageUnavailable, generate_image, image_metadata,
                                is_image_request, render_image, thumbnail)
-from app.llm_service import chat_models, llm_service
+from app.llm_service import chat_models, llm_service, route_model
 from app.memory import build_history
 from app.database import MemoryProfile, ChatFile
 from app.exports import make_export, MEDIA
@@ -353,9 +353,11 @@ def regenerate_last(
         elif saved_mode == "web":
             result = answer_web(llm_service, messages[-1].content, **options)
         elif messages[-1].rag_turn:
+            options["chat_model"] = route_model(messages[-1].content, "rag")
             result = answer_documents(rag_service, db, chat_id, messages[-1].content, history, **options)
         else:
             history.append({"role": "user", "content": messages[-1].content})
+            options["chat_model"] = route_model(messages[-1].content, saved_mode or "general")
             result = llm_service.generate_reply(history=history, response_mode=saved_mode or "general",
                                                 profile=profile_context(db, sid),
                                                 allow_math=use_calculator(messages[-1].content, saved_mode or "general"), **options)
@@ -536,6 +538,7 @@ def send_message(
         elif use_rag:
             result = answer_documents(
                 rag_service, db, chat_id, clean_text, history, temperature=temperature,
+                chat_model=route_model(clean_text, "rag", chat_model),
                 top_p=top_p, max_new_tokens=max_new_tokens,
             )
         elif response_mode == "web":
@@ -550,6 +553,7 @@ def send_message(
                 selected = refine_style(llm_service, clean_text)
             resolved_mode = selected
             calculate = use_calculator(clean_text, selected)
+            chat_model = route_model(clean_text, selected, chat_model)
             profile = profile_context(db, sid)
             if ("application/x-ndjson" in request.headers.get("accept", "")
                     and not calculate):
@@ -612,6 +616,7 @@ def send_message(
     if wants_json:
         resp = JSONResponse({"reply": final_reply, "title": chat.title, "chat_id": chat.id,
                              "response_mode": selected,
+                             "model_label": result.get("model_label"),
                              "tools": result.get("tools", []),
                              "file": {"name": attachment.name, "id": assistant_msg.id} if attachment else None,
                              "image": image_metadata(image) if image else None,
@@ -680,6 +685,7 @@ def api_ask(request: Request, body: AskRequest, db: Session = Depends(get_db)):
     result = llm_service.generate_reply(
         history=[{"role": "user", "content": clean_q}],
         response_mode=selected, allow_math=use_calculator(clean_q, selected),
+        chat_model=route_model(clean_q, selected),
         profile=profile,
         temperature=body.temperature,
         max_new_tokens=body.max_new_tokens,

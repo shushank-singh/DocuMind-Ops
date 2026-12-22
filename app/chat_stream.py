@@ -31,7 +31,8 @@ def save_reply(bind, sid, chat_id, question, result, start, mode):
         ])
         title = chat.title
         db.commit()
-        return {"chat_id": chat_id, "title": title, "reply": result["reply"], "response_mode": mode}
+        return {"chat_id": chat_id, "title": title, "reply": result["reply"], "response_mode": mode,
+                "model_label": result.get("model_label")}
 
 
 def stream_chat(bind, sid, chat_id, history, start, **options):

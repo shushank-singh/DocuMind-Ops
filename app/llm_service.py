@@ -60,14 +60,32 @@ For image creation requests, direct the user to Image mode. Never invent an imag
 CLOUD_API_URL = os.getenv("CLOUD_API_URL", "https://api.groq.com/openai/v1/chat/completions")
 CLOUD_MODEL = os.getenv("CLOUD_MODEL", "").strip()
 GROQ_FALLBACK = "openai/gpt-oss-120b"
+QWEN = "qwen/qwen3.8-27b"
+MODEL_LABELS = {QWEN: "Qwen 3.8 27B", GROQ_FALLBACK: "GPT-OSS 120B"}
 
 
 def chat_models():
-    """Expose only supported Groq choices. Empty selection keeps automatic fallback."""
+    """Offer routing only for the configured Groq model pair."""
     if (CLOUD_API_URL.startswith("https://api.groq.com/") and os.getenv("GROQ_API_KEY", "").strip()
-            and CLOUD_MODEL == "qwen/qwen3.8-27b"):
-        return {"": "Qwen 3.8 27B", GROQ_FALLBACK: "GPT-OSS 120B"}
+            and CLOUD_MODEL == QWEN):
+        return {"": "Auto", **MODEL_LABELS}
     return {}
+
+
+def route_model(question, mode, preferred=""):
+    """Classify the user request before adding profile or document text."""
+    if preferred or not chat_models():
+        return preferred
+    complex_task = re.search(
+        r"\b(debug|troubleshoot|refactor|diagnose|prove|derive|synthesize|"
+        r"root cause|trade[- ]?offs?|multi[- ]step|system design|race condition|"
+        r"deadlock|stack trace|time complexity)\b", question, re.I)
+    comparison = re.search(r"\b(compare|contrast|differences?|versus|vs)\b", question, re.I)
+    if (complex_task or mode == "research"
+            or (comparison and (mode == "rag" or re.search(r"\b(papers|documents|pdfs|studies)\b", question, re.I)))
+            or (mode in ("coding", "math") and len(question.split()) >= 60)):
+        return GROQ_FALLBACK
+    return QWEN
 
 
 AGENT_PROMPT = """Use registered tools for session facts, calculations and document evidence.
@@ -187,7 +205,9 @@ class LLMService:
 
         with response as resp:
             if stream and resp.headers.get_content_type() == "text/event-stream":
-                return read_cloud_stream(resp, *stream)
+                result = read_cloud_stream(resp, *stream)
+                result["model_label"] = MODEL_LABELS.get(params["model"])
+                return result
             data = json.loads(resp.read().decode("utf-8"))
 
         usage = data.get("usage", {})
@@ -196,6 +216,7 @@ class LLMService:
         return {
             **({"tool_calls": message["tool_calls"]} if tools is not None and message.get("tool_calls") else {}),
             "reply": reply_text or "(Empty response)",
+            "model_label": MODEL_LABELS.get(params["model"]),
             "input_tokens": usage.get("prompt_tokens", 0),
             "output_tokens": usage.get("completion_tokens", 0),
         }
