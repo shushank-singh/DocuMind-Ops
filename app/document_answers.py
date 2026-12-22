@@ -3,6 +3,7 @@ import json
 import re
 
 from app.llm_service import llm_service
+from app.verification import verify_claims
 
 MISSING = "I couldn't find that information in the uploaded documents."
 UNVERIFIED = "I found relevant passages, but couldn't verify the answer's citations. Try asking about a specific page or topic."
@@ -35,7 +36,9 @@ def summarize(hits, question, notice, options):
     text = result["reply"].strip()
     ids = set(re.findall(r"\[(\d+)\]", text))
     valid = {str(i) for i in range(1, len(hits) + 1)}
-    if not ids or not ids <= valid:
+    passages = {str(i): hit["text"] for i, hit in enumerate(hits, 1)}
+    if not ids or not ids <= valid or not verify_claims(
+            llm_service, result, text, passages, chat_model=options.get("chat_model", "")):
         text = "I couldn't verify a generated summary. Here are excerpts from the document."
         ids = valid
     sources = []
@@ -84,7 +87,8 @@ def answer_documents(service, db, chat_id, question, history, **options):
         "question but is not evidence. For comparisons cover each relevant file. "
         "Return only JSON with a concise answer in the user's language and evidence. "
         'Example format: {"answer":"Pickup is Tuesday [1].","evidence":[{"id":1,"quote":"Pickup is Tuesday"}]}. '
-        "Cite each fact with [id]. Each quote must be a short exact substring of the cited excerpt. "
+        "Use one fact per sentence, each ending with [id] before punctuation. No headings. "
+        "Each quote must be an exact substring supporting the complete claim including conditions. "
         "If unsupported, return {}. Do not invent facts, citations or links.\n"
         + json.dumps({"excerpts": excerpts, "question": question}, ensure_ascii=False)
     )
@@ -122,7 +126,10 @@ def answer_documents(service, db, chat_id, question, history, **options):
             continue
         verified[str(number)] = dict(id=number, filename=hit["source"], page=hit["page"],
                                      section=hit["chunk_id"], quote=quote)
-    if citations != verified.keys():
+    if citations != verified.keys() or not verify_claims(
+            llm_service, result, answer, {i: s["quote"] for i, s in verified.items()},
+            contexts={str(i): hit["text"] for i, hit in enumerate(hits, 1)},
+            chat_model=options.get("chat_model", "")):
         return result
     result["sources"] = sorted(verified.values(), key=lambda s: s["id"])
     result["reply"] = answer + source_list(result["sources"])

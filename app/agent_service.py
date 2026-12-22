@@ -8,7 +8,8 @@ from sqlalchemy.orm import Session
 
 from app.calculator import calculate, direct_expression, math_reply
 from app.database import Conversation, Message
-from app.document_answers import answer_documents, source_list
+from app.document_answers import answer_documents, source_list, UNVERIFIED
+from app.verification import verify_claims
 from app.llm_service import llm_service
 from app.rag_service import rag_service
 
@@ -118,6 +119,7 @@ def run_agent(user_query: str, db: Session, *, chat: Conversation, history: list
     messages = [*history, {"role": "user", "content": user_query}]
     totals = {"input_tokens": 0, "output_tokens": 0}
     steps, sources, seen = [], [], set()
+    calculations = []
 
     def finish(text):
         if sources:
@@ -166,6 +168,10 @@ def run_agent(user_query: str, db: Session, *, chat: Conversation, history: list
             else:
                 action = local_call(result["reply"])
                 if not action:
+                    if sources and not verify_claims(
+                            llm_service, totals, result["reply"],
+                            {str(s["id"]): s["quote"] for s in sources}, calculations=calculations):
+                        return finish(UNVERIFIED)
                     return finish(result["reply"])
                 if len(steps) >= MAX_CALLS:
                     return finish("Tool limit reached. Please split the request into smaller tasks.")
@@ -182,6 +188,8 @@ def run_agent(user_query: str, db: Session, *, chat: Conversation, history: list
                 except ValueError as exc:
                     return finish(str(exc))
             observation = run_tool(name, arg, db, chat, sources)
+            if name == "calculate" and not observation.startswith("Calculation error:"):
+                calculations.append({"expression": arg, "result": observation})
             steps.append(REGISTRY[name][1])
             if calls:
                 messages.append({"role": "tool", "tool_call_id": calls[index]["id"], "content": observation})

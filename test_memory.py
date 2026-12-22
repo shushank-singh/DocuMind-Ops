@@ -134,7 +134,8 @@ class MemoryTests(unittest.TestCase):
                 {"id": name, "type": "function", "function": {"name": name, "arguments": json.dumps(args)}}]}
         self.model.side_effect = [call("search_docs", query="tuition"),
                                   call("calculate", expression="250*2"),
-                                  {"reply": "Total: 500 [1]", "input_tokens": 4, "output_tokens": 2}]
+                                  {"reply": "Total: 500 [1]", "input_tokens": 4, "output_tokens": 2},
+                                  {"reply": "[true]", "input_tokens": 3, "output_tokens": 1}]
         data = self.a.post("/chats/0/send", headers={"Accept": "application/json"},
                            data={"mode": "agent", "content": "Find tuition in my file then double it"},
                            files={"file": ("fees.txt", b"Tuition is 250 per term.")}).json()
@@ -142,11 +143,14 @@ class MemoryTests(unittest.TestCase):
         self.assertEqual(data["sources"][0]["filename"], "fees.txt")
         self.assertEqual(data["response_mode"], "agent")
         self.assertIn("fees.txt", data["reply"])
-        self.assertEqual(self.context()[-1], "500")
-        self.assertEqual(self.model.call_args.kwargs["history"][-1]["tool_call_id"], "calculate")
+        tool = self.model.call_args_list[-2].kwargs["history"][-1]
+        self.assertEqual(tool["content"], "500")
+        self.assertEqual(tool["tool_call_id"], "calculate")
+        self.assertIn("Total: 500", data["reply"])
+        self.assertIn("250*2", self.context()[-1])
         with self.session() as db:
             log = db.query(main.RequestLog).one()
-            self.assertEqual((log.input_tokens, log.output_tokens), (8, 8))
+            self.assertEqual((log.input_tokens, log.output_tokens), (11, 9))
         self.model.side_effect = None
         self.a.post(f"/chats/{data['chat_id']}/regenerate", follow_redirects=False)
         self.assertTrue(self.model.call_args.kwargs["tools"])

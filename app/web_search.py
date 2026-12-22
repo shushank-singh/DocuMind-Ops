@@ -7,6 +7,7 @@ from http.client import HTTPException
 from urllib.error import HTTPError
 from urllib.parse import quote, urlsplit
 from urllib.request import Request, urlopen
+from app.verification import verify_claims
 
 
 def search(question, key):
@@ -72,5 +73,8 @@ def answer_web(model, question, **options):
         title = re.sub(r"([\\\[\]<>*_~$&|\x60])", r"\\\1", hit["title"])
         url = quote(hit["url"], safe=":/?#@!&'+,;=%~-._")
         links.append(f"- [{hit['id']} · {title}](<{url}>)")
-    reply = result["reply"].strip() + "\n\n**Sources**\n\n" + "\n".join(links)
+    answer = result["reply"].strip()
+    if not verify_claims(model, result, answer, {str(h["id"]): h["content"] for h in hits}):
+        answer = "I couldn't verify the answer against the search excerpts. You can check the links below."
+    reply = answer + "\n\n**Sources**\n\n" + "\n".join(links)
     return {**result, "reply": reply, "sources": sources}

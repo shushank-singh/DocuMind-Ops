@@ -64,6 +64,11 @@ class DocumentTests(unittest.TestCase):
                                 files=[("file", f) for f in files], headers={"Accept": "application/json"})
 
     def test_compare_and_persist(self):
+        def review(history, **kwargs):
+            if history[-1]["content"].startswith("Check each statement"):
+                return {"reply": "[true, true]"}
+            return self.model.return_value.copy()
+        self.model.side_effect = review
         self.model.return_value["reply"] = json.dumps({
             "answer": "Monday [1] and Tuesday [2].",
             "evidence": [{"id": 1, "quote": "Pickup is Monday"}, {"id": 2, "quote": "Pickup is Tuesday"}],
@@ -97,6 +102,17 @@ class DocumentTests(unittest.TestCase):
             self.model.return_value["reply"] = json.dumps({
                 "answer": f"Friday [{ref}]", "evidence": [{"id": ref, "quote": quote}]})
             self.assertEqual(self.ask("Pickup?").json()["reply"], UNVERIFIED)
+
+    def test_genuine_quote_with_wrong_claim(self):
+        self.model.return_value["reply"] = json.dumps({
+            "answer": "Pickup is Friday [1].", "evidence": [{"id": 1, "quote": "Pickup is Monday"}]})
+        result = self.ask("Pickup?", [("schedule.txt", b"Pickup is Monday.")]).json()
+        self.assertEqual(result["reply"], UNVERIFIED)
+        self.assertFalse(result["sources"])
+        self.model.return_value["reply"] = "- Pickup is Friday [1]."
+        result = self.ask("Summarize this document").json()
+        self.assertNotIn("Friday", result["reply"])
+        self.assertIn("Monday", result["reply"])
 
     def test_single_pdf_summary_and_receipt(self):
         receipt = self.ask("i share file", [("note.pdf", sample_pdf())]).json()
