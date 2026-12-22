@@ -52,8 +52,19 @@
             <button type="button" class="rail-icon" title="Close" onclick="this.closest('dialog').close()">{{ icon('x') }}</button>
         </header>
         <label class="memory-toggle"><input type="checkbox" name="enabled"> Personalize replies across chats</label>
-        <p>Only details you save here are stored in your profile on the server for this browser session. When enabled, Chat sends them to the model. Leave out secrets.</p>
+        <p>Chat sends enabled profile details to the model for this browser session. Leave out secrets.</p>
+        <label class="memory-toggle"><input type="checkbox" name="recall"> Recall related messages from other chats</label>
+        <p>With personalization on, up to three matching excerpts from your past messages can go to the model, including messages written before you enabled recall. Delete a chat to exclude it.</p>
         <label>What should I call you?<input name="name" maxlength="80" placeholder="Preferred name"></label>
+        <label>Learning level<select name="learning_level">
+            <option value="">Automatic</option><option value="beginner">Beginner</option>
+            <option value="intermediate">Intermediate</option><option value="advanced">Advanced</option>
+        </select></label>
+        <label>Programming language<input name="programming_language" maxlength="60" placeholder="For example, Java"></label>
+        <label>Answer length<select name="answer_length">
+            <option value="">Automatic</option><option value="short">Short</option>
+            <option value="balanced">Balanced</option><option value="detailed">Detailed</option>
+        </select></label>
         <label>Response preferences<textarea name="preferences" rows="2" maxlength="400" placeholder="Use simple English and short Python examples"></textarea></label>
         <label>Goals<textarea name="goals" rows="2" maxlength="400" placeholder="Prepare for a machine learning interview"></textarea></label>
         <label>Saved notes<textarea name="notes" rows="4" maxlength="1200" placeholder="Use the brain icon on your messages to add a note"></textarea></label>

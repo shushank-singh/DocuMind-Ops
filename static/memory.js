@@ -11,7 +11,8 @@ async function openMemoryEditor(note = '') {
         const profile = await response.json();
         memoryError.textContent = '';
         memoryFields.enabled.checked = profile.enabled;
-        for (const key of ['name', 'preferences', 'goals', 'notes']) {
+        memoryFields.recall.checked = profile.recall;
+        for (const key of ['name', 'preferences', 'goals', 'notes', 'learning_level', 'programming_language', 'answer_length']) {
             memoryFields.namedItem(key).value = profile[key];
         }
         if (note) {
@@ -31,6 +32,7 @@ async function openMemoryEditor(note = '') {
 async function updateMemory(clear) {
     const data = Object.fromEntries(new FormData(memoryForm));
     data.enabled = memoryFields.enabled.checked;
+    data.recall = memoryFields.recall.checked;
     if (!clear && data.notes.length > 1200) {
         memoryError.textContent = 'Shorten your notes to 1,200 characters before saving.';
         return;

@@ -1,4 +1,5 @@
 import re
+from typing import Literal
 import time
 import base64
 import uuid
@@ -25,8 +26,8 @@ from app.document_answers import answer_documents
 from app.image_service import (STYLES, SIZES, ImageUnavailable, generate_image, image_metadata,
                                is_image_request, render_image, thumbnail)
 from app.llm_service import chat_models, llm_service, route_model
-from app.memory import build_history
-from app.database import MemoryProfile, ChatFile
+from app.memory import build_history, related_messages
+from app.database import MemoryProfile, MemorySettings, ChatFile
 from app.exports import make_export, MEDIA
 from app.tasks import task_for, refine_style
 from app.ops_service import rate_limiter, response_cache, request_owner, usage_summary
@@ -70,7 +71,14 @@ def get_session_id(request: Request) -> tuple[str, bool]:
     return uuid.uuid4().hex, True
 
 
-class Profile(BaseModel):
+class Personalization(BaseModel):
+    learning_level: Literal["", "beginner", "intermediate", "advanced"] = ""
+    programming_language: str = Field("", max_length=60)
+    answer_length: Literal["", "short", "balanced", "detailed"] = ""
+    recall: bool = False
+
+
+class Profile(Personalization):
     enabled: bool = False
     name: str = Field("", max_length=80)
     preferences: str = Field("", max_length=400)
@@ -78,12 +86,22 @@ class Profile(BaseModel):
     notes: str = Field("", max_length=1200)
 
 
-def profile_context(db, sid):
+def profile_context(db, sid, question, chat_id=None):
     row = db.get(MemoryProfile, sid)
     if not row or not row.enabled:
         return {}
-    return {key: getattr(row, key) for key in ("name", "preferences", "goals", "notes")
-            if getattr(row, key)}
+    context = {key: getattr(row, key) for key in ("name", "preferences", "goals", "notes")
+               if getattr(row, key)}
+    settings = db.get(MemorySettings, sid)
+    if settings:
+        for key in ("learning_level", "programming_language", "answer_length"):
+            if getattr(settings, key):
+                context[key] = getattr(settings, key)
+        if settings.recall:
+            excerpts = related_messages(db, sid, question, chat_id)
+            if excerpts:
+                context["earlier_user_messages"] = excerpts
+    return context
 
 
 @app.get("/api/usage")
@@ -101,6 +119,9 @@ def read_memory(request: Request, db: Session = Depends(get_db)):
     sid, _ = get_session_id(request)
     row = db.get(MemoryProfile, sid)
     profile = Profile.model_validate(row, from_attributes=True) if row else Profile()
+    settings = db.get(MemorySettings, sid)
+    if row and settings:
+        profile = profile.model_copy(update=Personalization.model_validate(settings, from_attributes=True).model_dump())
     return JSONResponse(profile.model_dump(), headers={"Cache-Control": "private, no-store"})
 
 
@@ -108,6 +129,8 @@ def read_memory(request: Request, db: Session = Depends(get_db)):
 def save_memory(request: Request, profile: Profile, db: Session = Depends(get_db)):
     sid, is_new = get_session_id(request)
     values = {k: v.strip() if isinstance(v, str) else v for k, v in profile.model_dump().items()}
+    settings = {key: values.pop(key) for key in Personalization.model_fields}
+    db.merge(MemorySettings(session_id=sid, **settings))
     db.merge(MemoryProfile(session_id=sid, **values))
     db.commit()
     response = Response(status_code=204)
@@ -120,6 +143,7 @@ def save_memory(request: Request, profile: Profile, db: Session = Depends(get_db
 def clear_memory(request: Request, db: Session = Depends(get_db)):
     sid, _ = get_session_id(request)
     db.query(MemoryProfile).filter_by(session_id=sid).delete()
+    db.query(MemorySettings).filter_by(session_id=sid).delete()
     db.commit()
     return Response(status_code=204)
 
@@ -359,7 +383,7 @@ def regenerate_last(
             history.append({"role": "user", "content": messages[-1].content})
             options["chat_model"] = route_model(messages[-1].content, saved_mode or "general")
             result = llm_service.generate_reply(history=history, response_mode=saved_mode or "general",
-                                                profile=profile_context(db, sid),
+                                                profile=profile_context(db, sid, messages[-1].content, chat_id),
                                                 allow_math=use_calculator(messages[-1].content, saved_mode or "general"), **options)
         if previous is not None:
             db.delete(previous)
@@ -508,6 +532,7 @@ def send_message(
     image = None
     attachment = None
     selected = None
+    recalled = 0
     try:
         if mode == "export":
             resolved_mode = "export"
@@ -554,7 +579,9 @@ def send_message(
             resolved_mode = selected
             calculate = use_calculator(clean_text, selected)
             chat_model = route_model(clean_text, selected, chat_model)
-            profile = profile_context(db, sid)
+            profile = profile_context(db, sid, clean_text, chat_id)
+            if not calculate:
+                recalled = len(profile.get("earlier_user_messages", []))
             if ("application/x-ndjson" in request.headers.get("accept", "")
                     and not calculate):
                 bind = db.get_bind()
@@ -617,6 +644,7 @@ def send_message(
         resp = JSONResponse({"reply": final_reply, "title": chat.title, "chat_id": chat.id,
                              "response_mode": selected,
                              "model_label": result.get("model_label"),
+                             "recalled": recalled,
                              "tools": result.get("tools", []),
                              "file": {"name": attachment.name, "id": assistant_msg.id} if attachment else None,
                              "image": image_metadata(image) if image else None,
@@ -677,7 +705,7 @@ def api_ask(request: Request, body: AskRequest, db: Session = Depends(get_db)):
         return {"answer": result["reply"], "reply": result["reply"], "cached": False,
                 "response_mode": selected, "sources": result["sources"]}
     key = (sid, clean_q, body.temperature, body.max_new_tokens, selected)
-    profile = profile_context(db, sid)
+    profile = profile_context(db, sid, clean_q)
     cached = None if profile else response_cache.get(key)
     if cached is not None:
         return JSONResponse({"answer": cached["reply"], "reply": cached["reply"], "cached": True, "response_mode": selected})

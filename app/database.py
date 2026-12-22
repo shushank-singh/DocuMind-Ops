@@ -23,6 +23,16 @@ class MemoryProfile(Base):
     notes = Column(Text, nullable=False)
 
 
+class MemorySettings(Base):
+    """Separate table so existing profiles need no column migration."""
+    __tablename__ = "memory_settings"
+    session_id = Column(String(64), primary_key=True)
+    learning_level = Column(String(24), nullable=False)
+    programming_language = Column(String(60), nullable=False)
+    answer_length = Column(String(24), nullable=False)
+    recall = Column(Boolean, nullable=False)
+
+
 class Conversation(Base):
     __tablename__ = "conversations"
 

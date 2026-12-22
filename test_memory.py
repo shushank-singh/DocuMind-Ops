@@ -224,6 +224,36 @@ class MemoryTests(unittest.TestCase):
         self.assertEqual(self.a.get("/api/memory").json()["name"], "")
         self.assertEqual(self.a.put("/api/memory", json={"notes": "x"*1201}).status_code, 422)
 
+    def test_optional_recall_and_preferences(self):
+        fact = "My Atlas project uses SQLite."
+        source = self.send(self.a, fact)
+        self.send(self.b, "My Atlas uses Redis.")
+        self.send(self.a, "Atlas password is private")
+        prefs = dict(enabled=True, learning_level="beginner", programming_language="Java", answer_length="short")
+        self.assertEqual(self.a.put("/api/memory", json=prefs).status_code, 204)
+        self.send(self.a, "Describe Atlas", source)
+        self.assertEqual(self.model.call_args.kwargs["profile"], {k:v for k,v in prefs.items() if k != "enabled"})
+        self.a.put("/api/memory", json=dict(prefs, recall=True))
+        self.assertTrue(self.a.get("/api/memory").json()["recall"])
+        self.send(self.a, "Explain Atlas", source)
+        self.assertNotIn("earlier_user_messages", self.model.call_args.kwargs["profile"])
+        with patch.object(main.llm_service, "stream_reply", return_value=self.model.return_value) as stream:
+            response = self.a.post("/chats/0/send", headers={"Accept": "application/x-ndjson"},
+                                   data={"content": "Which database powers Atlas?", "response_mode": "general"})
+            data = json.loads(response.text)["done"]
+            self.assertEqual(data["recalled"], 3)
+            self.assertEqual(set(stream.call_args.kwargs["profile"]["earlier_user_messages"]),
+                             {fact, "Describe Atlas", "Explain Atlas"})
+        self.a.post(f"/chats/{source}/delete", follow_redirects=False)
+        self.send(self.a, "Describe Atlas again", data["chat_id"])
+        self.assertNotIn("earlier_user_messages", self.model.call_args.kwargs["profile"])
+        self.a.put("/api/memory", json=dict(prefs, enabled=False, recall=True))
+        self.send(self.a, "Atlas")
+        self.assertEqual(self.model.call_args.kwargs["profile"], {})
+        self.a.delete("/api/memory")
+        self.assertFalse(self.a.get("/api/memory").json()["recall"])
+        self.assertEqual(self.a.get("/api/memory").json()["programming_language"], "")
+
     def test_profile_cache_and_search(self):
         def ask():
             return self.a.post("/api/ask", json={"question": "Hi"}).json()

@@ -66,6 +66,7 @@ def stream_chat(bind, sid, chat_id, history, start, **options):
                         data = await run_in_threadpool(save_reply, bind, sid, chat_id,
                                                        history[-1]["content"], event["result"], start,
                                                        options["response_mode"])
+                        data["recalled"] = len((options.get("profile") or {}).get("earlier_user_messages", []))
                         event = {"done": data}
                     except Exception:
                         event = {"error": "Could not save the reply. Refresh the chat and retry."}

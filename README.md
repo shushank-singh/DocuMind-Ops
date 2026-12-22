@@ -19,7 +19,8 @@ An end-to-end **Enterprise AI Knowledge, Agent & LLMOps Platform** built with **
   - Use **+** to attach documents, or drop them on the composer. Supported browsers on HTTPS or localhost also offer dictation. Your browser may use an external speech service. Review the draft before sending.
 
 - **Memory and personalization**
-  - Open **Memory** in the sidebar, enable personalization, enter your preferences and goals, and save. The brain icon on a user message opens a draft note for review. Only explicit saves update your profile.
+  - Open **Personalization** in the sidebar, enable personalization, choose a learning level, programming language and answer length, then save. The brain icon on a user message opens a draft note for review. Only explicit saves update your profile.
+  - **Recall related messages from other chats** is optional and off by default. When both switches are on, Chat matches topic words against up to 150 recent user messages from other chats in this browser session, including older chats from before opt-in. Up to three excerpts of 320 characters each may go to the model. Document questions marked as RAG are excluded. Keep secrets out of chats. Delete a source chat to exclude it from future recall.
   - Start a new Chat in the same browser to try it. For example, save "I am learning Python and prefer short examples" and ask "Explain loops in my preferred language."
   - Regular Chat and same-session `/api/ask` send enabled profile fields to the configured model. Personalized answers bypass the response cache. Web search, document queries, image generation and agent tools receive no extra profile fields.
   - Uncheck personalization and save to pause it. **Clear memory** removes the profile from the database. Existing transcripts remain and may still contain details from earlier replies.

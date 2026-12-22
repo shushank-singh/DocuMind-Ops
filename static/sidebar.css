@@ -111,7 +111,7 @@
 #memoryForm label { display: grid; gap: 7px; }
 #memoryForm .memory-toggle { display: flex; align-items: center; gap: 10px; font-weight: 600; }
 #memoryForm input[type=checkbox] { width: 18px; height: 18px; accent-color: var(--accent); }
-#memoryForm :is(input:not([type]),textarea) {
+#memoryForm :is(input:not([type]),textarea,select) {
     width: 100%; background: var(--bg-base); border: 1px solid var(--border); border-radius: 10px;
     padding: 10px; font: inherit; color: var(--text-main); resize: vertical;
 }

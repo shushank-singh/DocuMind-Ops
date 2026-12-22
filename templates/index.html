@@ -298,9 +298,10 @@
                             aiBubble.querySelector('.regenerate-answer')?.remove();
                         }
                     }
-                    if (data.model_label) {
+                    if (data.model_label || data.recalled) {
                         const badge = aiBubble.querySelector('.mode-badge');
-                        badge.textContent = [badge.textContent.trim(), data.model_label].filter(Boolean).join(' · ');
+                        const recall = data.recalled ? 'Past messages shared (' + data.recalled + ')' : '';
+                        badge.textContent = [badge.textContent.trim(), data.model_label, recall].filter(Boolean).join(' · ');
                     }
                     feed.querySelectorAll('.regenerate-answer').forEach(form => form.remove());
                     if (data.file) {
