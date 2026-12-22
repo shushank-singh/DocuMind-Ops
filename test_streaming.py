@@ -116,6 +116,11 @@ class StreamingTests(unittest.TestCase):
         self.assertEqual([r["delta"] for r in records[:-1]], chunks)
         self.assertEqual(records[-1]["done"]["reply"], "".join(chunks))
         self.assertEqual(records[-1]["done"]["response_mode"], "learning")
+        sent = json.loads(call.call_args.args[0].data)
+        settings = records[-1]["done"]["generation"]
+        self.assertEqual(settings, dict(temperature=.3, top_p=.9, max_new_tokens=2048))
+        self.assertEqual(settings, dict(temperature=sent["temperature"], top_p=sent["top_p"],
+                                        max_new_tokens=sent["max_tokens"]))
         activity = self.client.get("/api/usage").json()
         self.assertEqual(activity["modes"], {"chat": 1})
         self.assertEqual(activity["output_tokens"], 4)

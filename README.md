@@ -18,6 +18,9 @@ An end-to-end **Enterprise AI Knowledge, Agent & LLMOps Platform** built with **
   - Ask for a PDF, Word document, PowerPoint presentation, Excel workbook, CSV or Python file to download the result. For example, try “Save these notes as a PDF.” Files belong to the current chat and browser session.
   - Use **+** to attach documents, or drop them on the composer. Supported browsers on HTTPS or localhost also offer dictation. Your browser may use an external speech service. Review the draft before sending.
 
+- **Adaptive generation**
+  - Open **Advanced settings** from the chat menu. Blank fields adapt to the task. Enter numbers to override individual choices or clear them to restore automatic settings. The panel shows the latest request settings for regular chat, document questions and web search until refresh.
+  - Explicit length requests take precedence over the saved answer length. A manual token limit caps generation independently. Limits are ceilings, so a brief answer can still use fewer tokens. To compare with the previous defaults, enter 0.7 for creativity, 0.9 for word variety and 1024 for the token limit.
 - **Memory and personalization**
   - Open **Personalization** in the sidebar, enable personalization, choose a learning level, programming language and answer length, then save. The brain icon on a user message opens a draft note for review. Only explicit saves update your profile.
   - **Recall related messages from other chats** is optional and off by default. When both switches are on, Chat matches topic words against up to 150 recent user messages from other chats in this browser session, including older chats from before opt-in. Up to three excerpts of 320 characters each may go to the model. Document questions marked as RAG are excluded. Keep secrets out of chats. Delete a source chat to exclude it from future recall.

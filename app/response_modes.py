@@ -68,6 +68,42 @@ def use_calculator(question, mode):
                 (mode in {"general", "math"} and is_word_problem(question)))
 
 
+# Temperature, nucleus sampling threshold, and maximum output tokens.
+GENERATION = {
+    "general": (0.6, 0.9, 2048),
+    "learning": (0.3, 0.9, 2048),
+    "coding": (0.2, 0.9, 4096),
+    "math": (0.0, 1.0, 1024),
+    "creative": (0.8, 0.95, 4096),
+    "research": (0.3, 0.9, 4096),
+    "interview": (0.4, 0.9, 2048),
+    "web": (0.1, 0.9, 2048),
+    "rag": (0.1, 0.9, 2048),
+    "agent": (0.2, 0.9, 2048),
+}
+
+
+def generation_options(mode, question, temperature=None, top_p=None, max_new_tokens=None, profile=None):
+    """Resolve each explicit override independently, including temperature zero."""
+    heat, variety, budget = GENERATION[mode]
+    length = (profile or {}).get("answer_length")
+    if re.search(r"\b(in detail|detailed|comprehensive|step.by.step|full implementation|longer)\b", question, re.I):
+        length = "detailed"
+    elif re.search(r"\b(briefly|brief|concise|short (answer|poem|story|email|summary|explanation|reply)|"
+                   r"keep it short|shorter|one sentence|one line|answer only)\b", question, re.I):
+        length = "short"
+    if length == "short":
+        # Leave space for structured citations and code even for short explanations.
+        budget = 1024 if mode in {"rag", "web", "coding", "agent"} else 512
+    elif length == "detailed":
+        budget = 4096
+    elif length == "balanced":
+        budget = 2048
+    return dict(temperature=heat if temperature is None else temperature,
+                top_p=variety if top_p is None else top_p,
+                max_new_tokens=budget if max_new_tokens is None else max_new_tokens)
+
+
 def system_prompt(base, mode):
     instruction = GUIDANCE[mode]
     return base + "\n" + instruction if instruction else base

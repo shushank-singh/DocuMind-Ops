@@ -67,6 +67,7 @@ def stream_chat(bind, sid, chat_id, history, start, **options):
                                                        history[-1]["content"], event["result"], start,
                                                        options["response_mode"])
                         data["recalled"] = len((options.get("profile") or {}).get("earlier_user_messages", []))
+                        data["generation"] = {k: options[k] for k in ("temperature", "top_p", "max_new_tokens")}
                         event = {"done": data}
                     except Exception:
                         event = {"error": "Could not save the reply. Refresh the chat and retry."}

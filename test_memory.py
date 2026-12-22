@@ -254,6 +254,21 @@ class MemoryTests(unittest.TestCase):
         self.assertFalse(self.a.get("/api/memory").json()["recall"])
         self.assertEqual(self.a.get("/api/memory").json()["programming_language"], "")
 
+    def test_generation_overrides_and_cache(self):
+        self.a.put("/api/memory", json={"enabled": True, "answer_length": "short"})
+        chat = self.send(self.a, "Explain gravity")
+        self.assertEqual(self.model.call_args.kwargs["max_new_tokens"], 512)
+        self.a.post(f"/chats/{chat}/regenerate", data={"temperature": "0"}, follow_redirects=False)
+        self.assertEqual(self.model.call_args.kwargs["temperature"], 0)
+        self.assertEqual(self.model.call_args.kwargs["max_new_tokens"], 512)
+        self.a.delete("/api/memory")
+        query = {"question": "Write a poem", "top_p": .8}
+        self.a.post("/api/ask", json=query)
+        self.assertEqual(self.model.call_args.kwargs["temperature"], .8)
+        self.assertTrue(self.a.post("/api/ask", json=query).json()["cached"])
+        self.assertFalse(self.a.post("/api/ask", json=dict(query, top_p=.9)).json()["cached"])
+        self.assertEqual(self.a.post("/api/ask", json=dict(query, temperature=3)).status_code, 422)
+
     def test_profile_cache_and_search(self):
         def ask():
             return self.a.post("/api/ask", json={"question": "Hi"}).json()

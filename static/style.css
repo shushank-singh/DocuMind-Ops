@@ -393,6 +393,7 @@ body {
 
 .params-drawer {
     display: flex;
+    flex-wrap: wrap;
     gap: 20px;
     padding: 10px 28px;
     background: var(--bg-rail);
@@ -400,6 +401,8 @@ body {
     font-size: 0.82rem;
     color: var(--text-muted);
 }
+
+#generationInfo { grid-column: 1 / -1; flex-basis: 100%; }
 
 .params-drawer input {
     width: 68px;

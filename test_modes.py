@@ -1,9 +1,22 @@
 import unittest
 
-from app.response_modes import choose_mode, use_calculator
+from app.response_modes import choose_mode, generation_options, use_calculator
 
 
 class ModeTests(unittest.TestCase):
+    def test_adaptive_generation(self):
+        for mode, heat, budget in [
+            ("math", 0, 1024), ("coding", .2, 4096), ("creative", .8, 4096),
+            ("learning", .3, 2048), ("general", .6, 2048), ("rag", .1, 2048),
+        ]:
+            options = generation_options(mode, "Hello")
+            self.assertEqual((options["temperature"], options["max_new_tokens"]), (heat, budget))
+        short = {"answer_length": "short"}
+        self.assertEqual(generation_options("general", "Hello", profile=short)["max_new_tokens"], 512)
+        self.assertEqual(generation_options("learning", "Explain in detail", profile=short)["max_new_tokens"], 4096)
+        self.assertEqual(generation_options("creative", "Briefly", 0, .7, 800),
+                         dict(temperature=0, top_p=.7, max_new_tokens=800))
+
     def test_auto(self):
         for question, expected in [
             ("Hello", "general"), ("Teach me about stars", "learning"),

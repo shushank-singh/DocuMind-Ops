@@ -79,9 +79,10 @@
                     </div>
                 </header>
                 <div id="paramsDrawer" class="params-drawer hidden">
-                    <label>Creativity <input form="sendForm" type="number" name="temperature" value="0.7" min="0" max="2" step="0.1"></label>
-                    <label>Word variety <input form="sendForm" type="number" name="top_p" value="0.9" min="0.1" max="1" step="0.05"></label>
-                    <label>Answer length <input form="sendForm" type="number" name="max_new_tokens" value="1024" min="50" max="4096" step="1"></label>
+                    <label>Creativity <input form="sendForm" type="number" name="temperature" placeholder="Auto" min="0" max="2" step="0.1"></label>
+                    <label>Word variety <input form="sendForm" type="number" name="top_p" placeholder="Auto" min="0.1" max="1" step="0.05"></label>
+                    <label>Token limit <input form="sendForm" type="number" name="max_new_tokens" placeholder="Auto" min="50" max="4096" step="1"></label>
+                    <output id="generationInfo">Leave fields blank to adapt to each request.</output>
                 </div>
 
                 {% include 'messages.html' %}
@@ -152,6 +153,14 @@
             document.getElementById('paramsButton').setAttribute('aria-expanded', String(visible));
         }
 
+        document.addEventListener('formdata', event => {
+            if (!event.target.matches('#sendForm, .regenerate-answer')) return;
+            document.querySelectorAll('#paramsDrawer input').forEach(field => {
+                if (field.value === '') event.formData.delete(field.name);
+                else event.formData.set(field.name, field.value);
+            });
+        });
+
         const responseMode = document.getElementById('responseMode');
         const modeHints = {
             web: 'Search the web via Tavily...',
@@ -217,9 +226,6 @@
                 showToast('Add a document to ask about it.');
                 return false;
             }
-            document.querySelectorAll('#paramsDrawer input').forEach(p => {
-                if (p.name) formData.set(p.name, p.value);
-            });
 
             if (input.value.trim() === userText) {
                 input.value = '';
@@ -291,6 +297,10 @@
                 if (feed && data.reply) {
                     const follow = jumpLatest.hidden;
                     const aiBubble = newMessage('assistant', data.reply);
+                    const settings = data.generation;
+                    document.getElementById('generationInfo').textContent = settings
+                        ? `Last request · Creativity ${settings.temperature} · Variety ${settings.top_p} · Limit ${settings.max_new_tokens} tokens`
+                        : 'Leave fields blank to adapt to each request.';
                     if (data.response_mode) {
                         const option = Array.from(responseMode.options).find(item => item.value === data.response_mode);
                         aiBubble.querySelector('.mode-badge').textContent = data.response_mode === 'agent' ? 'Task' : option?.textContent || '';
