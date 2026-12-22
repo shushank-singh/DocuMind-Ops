@@ -16,6 +16,7 @@ from app.database import Document, DocumentChunk
 
 MAX_BYTES = 10 * 1024 * 1024
 MAX_CHUNKS = 500
+RERANK_MODEL = "cross-encoder/ms-marco-MiniLM-L-6-v2"
 STOP = set("a an the is are was were can could do does did of to for with how what when where who why "
            "which in on at by i me tell please from my this that it and or file files document documents "
            "uploaded attached according based about give show".split())
@@ -29,22 +30,26 @@ def chunk_text(text: str, chunk_size=850, overlap=120):
     """Prefer complete sentences, then word boundaries, with bounded overlap."""
     if not 0 <= overlap < chunk_size:
         raise ValueError("Invalid chunk size or overlap.")
-    text = " ".join(text.split())
+    # Keep paragraph and Markdown section breaks until a boundary is selected.
+    text = re.sub(r"\n\s*\n|(?:\n(?=#{1,6}\s))", "\n\n", text.replace("\r\n", "\n"))
+    text = "\n".join(" ".join(p.split()) for p in text.split("\n\n") if p.strip())
     start = 0
     while start < len(text):
         end = min(start + chunk_size, len(text))
         if end < len(text):
             floor = start + max(chunk_size // 2, overlap + 1)
-            boundary = max(text.rfind(x, floor, end) for x in (". ", "! ", "? "))
+            boundary = text.rfind("\n", floor, end)
+            if boundary < 0:
+                boundary = max(text.rfind(x, floor, end) for x in (". ", "! ", "? "))
             if boundary < 0:
                 boundary = text.rfind(" ", floor, end)
             if boundary >= floor:
                 end = boundary + 1
-        yield text[start:end].strip()
+        yield text[start:end].strip().replace("\n", " ")
         if end == len(text):
             break
         start = max(start + 1, end - overlap)
-        if overlap and text[start - 1] != " ":
+        if overlap and not text[start - 1].isspace():
             space = text.find(" ", start, end)
             if space >= 0:
                 start = space + 1
@@ -69,12 +74,61 @@ def pages(name, raw):
         raise ValueError("Upload a PDF, TXT or Markdown document.")
 
 
+def diverse_order(hits):
+    """Reserve one place per file before filling remaining slots by score."""
+    first, rest = {}, []
+    for hit in hits:
+        if hit["source"] in first:
+            rest.append(hit)
+        else:
+            first[hit["source"]] = hit
+    return [*first.values(), *rest]
+
+
+def proximity_score(query, text):
+    """Reward coverage and consecutive query terms without model weights."""
+    wanted, passage = terms(query), terms(text)
+    pairs = set(zip(wanted, wanted[1:]))
+    coverage = len(set(wanted).intersection(passage)) / max(1, len(set(wanted)))
+    adjacent = len(pairs.intersection(zip(passage, passage[1:]))) / max(1, len(pairs))
+    return coverage + adjacent
+
+
 class RAGService:
     def __init__(self, semantic=True):
         self.semantic = semantic and os.getenv("RAG_EMBEDDINGS", "1") != "0"
         self.embedder = None
         self.model = None
         self.lock = threading.Lock()
+        self.reranking = os.getenv("RAG_RERANK", "1") != "0"
+        self.neural = self.semantic
+        self.reranker = None
+        self.rank_lock = threading.Lock()
+
+    def rerank(self, query, hits):
+        if len(hits) < 2:
+            return hits
+        scores = None
+        with self.rank_lock:
+            if self.neural:
+                try:
+                    if self.reranker is None:
+                        from sentence_transformers import CrossEncoder
+                        self.reranker = CrossEncoder(RERANK_MODEL, max_length=512)
+                    pairs = [(query, h["text"]) for h in hits]
+                    values = np.asarray(self.reranker.predict(pairs, batch_size=8, show_progress_bar=False))
+                    if values.shape != (len(hits),) or not np.isfinite(values).all():
+                        raise ValueError("Invalid reranker scores")
+                    scores = values
+                except Exception as error:
+                    logging.warning("Using passage proximity reranking (%s)", type(error).__name__)
+                    self.neural = False
+                    self.reranker = None
+        if scores is None:
+            scores = [h["score"] + proximity_score(query, h["text"]) for h in hits]
+        for hit, score in zip(hits, scores):
+            hit["rerank_score"] = float(score)
+        return sorted(hits, key=lambda h: h["rerank_score"], reverse=True)
 
     def encode(self, texts):
         if not self.semantic:
@@ -153,7 +207,7 @@ class RAGService:
         db.flush()
         return len(document.chunks)
 
-    def search(self, db: Session, chat_id: int, query: str, top_k=6):
+    def search(self, db: Session, chat_id: int, query: str, top_k=6, *, rerank=True):
         rows = (db.query(DocumentChunk, Document).join(Document)
                 .filter(Document.conversation_id == chat_id)
                 .order_by(Document.id, DocumentChunk.position).all())
@@ -184,11 +238,12 @@ class RAGService:
                                    text=chunk.content, score=round(score, 4)))
         candidates.sort(key=lambda item: -item["score"])
         if overview:
-            # Give each file a place before filling remaining slots by score.
-            first = {}
-            for item in candidates:
-                first.setdefault(item["source"], item)
-            candidates = list(first.values()) + [c for c in candidates if first[c["source"]] is not c]
+            candidates = diverse_order(candidates)
+        if self.reranking and rerank:
+            candidates = self.rerank(query, candidates[:max(20, top_k)])
+            candidates.sort(key=lambda h: h["source"].casefold() not in query.casefold())
+            if overview:
+                candidates = diverse_order(candidates)
         return candidates[:top_k]
 
 

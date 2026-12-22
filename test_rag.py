@@ -2,7 +2,7 @@
 import json
 import tempfile
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 import numpy as np
 from fastapi.testclient import TestClient
@@ -152,7 +152,42 @@ class DocumentTests(unittest.TestCase):
             self.assertFalse(self.service.search(db, self.chat, "fix car"))
             self.assertTrue(self.service.search(db, self.chat, "repair"))
 
+    def test_rerank_shortlist_and_baseline(self):
+        service = self.service
+        service.reranking = True
+        with self.session() as db:
+            for index in range(23):
+                service.add_document(db, self.chat, f"{index}.txt", f"Pickup day {index}".encode())
+            service.neural = True
+            service.reranker = Mock()
+            service.reranker.predict.return_value = np.arange(20)
+            self.assertEqual(service.search(db, self.chat, "pickup", 1, rerank=False)[0]["source"], "0.txt")
+            result = service.search(db, self.chat, "pickup", 1)
+            self.assertEqual(result[0]["source"], "19.txt")
+            self.assertEqual(len(service.reranker.predict.call_args.args[0]), 20)
+            self.assertEqual(len(result), 1)
+
+    def test_reranker_failure_uses_proximity(self):
+        service = self.service
+        service.neural = True
+        service.reranker = Mock()
+        service.reranker.predict.side_effect = RuntimeError("offline")
+        hits = [{"text": "window for a return", "score": 1.1},
+                {"text": "return window", "score": 1.0}]
+        self.assertEqual(service.rerank("return window", hits)[0]["text"], "return window")
+        self.assertFalse(service.neural)
+
+    def test_comparison_preserves_file_coverage(self):
+        service = self.service
+        service.reranking = True
+        with self.session() as db:
+            service.add_document(db, self.chat, "a.txt", b"pickup " * 3000)
+            service.add_document(db, self.chat, "b.txt", b"Delivery only.")
+            hits = service.search(db, self.chat, "Compare both pickup schedules", 2)
+            self.assertEqual({h["source"] for h in hits}, {"a.txt", "b.txt"})
+
     def test_chunking(self):
+        self.assertEqual(next(chunk_text("Intro paragraph\n\nSecond section", 22, 3)), "Intro paragraph")
         chunks = list(chunk_text("An example sentence. " * 100))
         self.assertTrue(all(len(c) <= 850 and c.endswith(".") for c in chunks))
         self.assertEqual(list(chunk_text("short")), ["short"])
