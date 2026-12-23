@@ -155,6 +155,7 @@
 
         document.addEventListener('formdata', event => {
             if (!event.target.matches('#sendForm, .regenerate-answer')) return;
+            event.formData.set('utc_offset', String(-new Date().getTimezoneOffset()));
             document.querySelectorAll('#paramsDrawer input').forEach(field => {
                 if (field.value === '') event.formData.delete(field.name);
                 else event.formData.set(field.name, field.value);

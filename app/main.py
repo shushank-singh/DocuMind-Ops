@@ -29,7 +29,7 @@ from app.llm_service import chat_models, llm_service, route_model
 from app.memory import build_history, related_messages
 from app.database import MemoryProfile, MemorySettings, ChatFile
 from app.exports import make_export, MEDIA
-from app.tasks import task_for, refine_style
+from app.tasks import task_for, refine_style, clock_request, clock_reply
 from app.ops_service import rate_limiter, response_cache, request_owner, usage_summary
 from app.web_search import answer_web
 from app.rag_service import MAX_BYTES, rag_service
@@ -341,6 +341,7 @@ def delete_chat(request: Request, chat_id: int, db: Session = Depends(get_db)):
 def regenerate_last(
     request: Request,
     chat_id: int,
+    utc_offset: int | None = Form(None, ge=-720, le=840),
     temperature: float | None = Form(None, ge=0, le=2),
     top_p: float | None = Form(None, gt=0, le=1),
     max_new_tokens: int | None = Form(None, ge=1, le=4096),
@@ -371,7 +372,9 @@ def regenerate_last(
         mode = saved_mode or ("rag" if messages[-1].rag_turn else "general")
         profile = profile_context(db, sid, messages[-1].content, chat_id) if mode in MODES and mode != "web" else {}
         options = generation_options(mode, messages[-1].content, temperature, top_p, max_new_tokens, profile)
-        if saved_mode == "agent":
+        if mode not in {"agent", "rag", "web"} and clock_request(messages[-1].content):
+            result = clock_reply(messages[-1].content, utc_offset)
+        elif saved_mode == "agent":
             if messages[-1].content.split(maxsplit=1)[:1] == ["/ticket"]:
                 return RedirectResponse(url=f"/?chat_id={chat_id}", status_code=303)
             result = run_agent(messages[-1].content, db, chat=chat, history=history,
@@ -470,6 +473,7 @@ def send_message(
     file_format: str = Form(""),
     source_files: bool = Form(False),
     automatic: bool = Form(False),
+    utc_offset: int | None = Form(None, ge=-720, le=840),
     image_style: str = Form("Auto"),
     image_ratio: str = Form("1:1"),
     use_rag: bool = Form(False),
@@ -518,6 +522,8 @@ def send_message(
                               bool(rag_service.filenames(db, chat_id)), attached)
         if task in {"rag", "agent", "export", "variation", "image"}:
             mode, file_format = task, kind
+        elif task == "web":
+            response_mode = "web"
     if attached:
         save_uploads(db, chat_id, file)
         use_rag = True
@@ -570,6 +576,9 @@ def send_message(
                 rag_service, db, chat_id, clean_text, history,
                 chat_model=route_model(clean_text, "rag", chat_model), **generation,
             )
+        elif clock_request(clean_text) and response_mode != "web":
+            selected = resolved_mode = "general"
+            result = clock_reply(clean_text, utc_offset)
         elif response_mode == "web":
             selected = resolved_mode = "web"
             generation = generation_options(selected, clean_text, temperature, top_p, max_new_tokens)
@@ -662,6 +671,7 @@ def send_message(
 
 class AskRequest(BaseModel):
     question: str
+    utc_offset: int | None = Field(None, ge=-720, le=840)
     response_mode: str = "auto"
     image_style: str = "Auto"
     image_ratio: str = "1:1"
@@ -702,7 +712,12 @@ def api_ask(request: Request, body: AskRequest, db: Session = Depends(get_db)):
         return {"answer": reply, "reply": reply, "cached": False}
 
     sid, is_new = get_session_id(request)
+    if clock_request(clean_q) and body.response_mode != "web":
+        reply = clock_reply(clean_q, body.utc_offset)["reply"]
+        return {"answer": reply, "reply": reply, "cached": False, "response_mode": "general"}
     selected = choose_mode(clean_q, body.response_mode)
+    if body.response_mode == "auto" and task_for(clean_q)[0] == "web":
+        selected = "web"
     profile = {} if selected == "web" else profile_context(db, sid, clean_q)
     options = generation_options(selected, clean_q, body.temperature, body.top_p, body.max_new_tokens, profile)
     if selected == "web":

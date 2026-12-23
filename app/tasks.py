@@ -1,5 +1,6 @@
 """Route chat requests without giving a classifier permission to perform actions."""
 import re
+from datetime import datetime, timedelta, timezone
 
 from app.image_service import is_image_request
 from app.response_modes import asks_about_documents, choose_mode
@@ -30,6 +31,24 @@ def file_type(text):
     return None
 
 
+def clock_request(text):
+    q = " ".join(text.casefold().replace("’", "'").split()).strip(" .?!")
+    q = re.sub(r"^(?:please |can you |could you )?(?:tell me |give me |show me )?", "", q)
+    q = re.sub(r"^(?:what(?:'s| is) |what |which |is it )?(?:the )?", "", q)
+    q = re.sub(r"^(?:today(?:'s|s)? |current |local )", "", q)
+    return re.fullmatch(r"(?:date|time|day)(?: (?:and|&) (?:date|time|day))?"
+                        r"(?: is (?:it|today))?(?: today| right now| now)?(?: please)?", q)
+
+
+def clock_reply(text, offset):
+    zone = timezone(timedelta(minutes=offset)) if offset is not None else None
+    now = datetime.now(zone) if zone else datetime.now().astimezone()
+    value = now.strftime("%A, %d %B %Y")
+    if "time" in text.casefold():
+        value += now.strftime(" · %H:%M:%S (UTC%z)")
+    return dict(reply=value, input_tokens=0, output_tokens=0, model_label="Clock")
+
+
 def task_for(text, previous=None, has_files=False, attached=False):
     """Return an action for the current turn only."""
     q = text.strip().lower()
@@ -45,18 +64,25 @@ def task_for(text, previous=None, has_files=False, attached=False):
         docs = True
     if docs:
         return ("agent" if matches(r"\b(?:calculate|compute|multiply|subtract|add up|average|total|difference in|then double)\b") else "rag"), ""
+    if clock_request(q):
+        return "general", ""
     if previous and previous.image and matches(r"^(?:make (?:it|this|the)|change (?:it|the)|add |remove |turn it|another version|try again|more realistic|now (?:make|add))"):
         return "variation", ""
     if (is_image_request(q) or matches(r"^(?:i want (?:you to )?(?:create |generate )?|i need )(?:an? )?(?:image|photo|picture|poster|illustration|logo) of\b")) and not matches(r"\b(?:how to|code to|python script|image prompt)\b"):
         return "image", ""
     if matches(r"^/ticket(?:\s|$)|\b(?:chat statistics|how many (?:messages|chats|conversations)|count my (?:messages|chats))\b"):
         return "agent", ""
+    model = matches(r"\b(?:chatgpt|gpt|gemini|gemeni|claude|llama|mistral|qwen|deepseek|grok|openai|anthropic|ai model|llm)(?=\b|\d)")
+    if model and matches(r"\b(?:parameters?|params?|weights|specs|specifications|context (?:size|length|window)|"
+                         r"benchmarks?|pricing|prices?|available|released?|launched?|exists?|latest|vs|versus|compare)\b"):
+        if not matches(r"\b(?:write|build|fix|debug|implement|create)\b.*\b(?:function|script|code|program)\b"):
+            return "web", ""
     if matches(r"\b(?:teach me|help me learn|learn .+ from scratch|explain .+ simply)\b"):
         return "learning", ""
     if matches(r"\b(?:write|build|fix|debug|implement|create)\b.*\b(?:app|function|website|script|algorithm|code|program)\b"):
         return "coding", ""
     if matches(r"\b(?:search (?:the )?(?:web|internet|online)|look up|latest news|breaking news|today.?s news|weather (?:in|for|today)|stock price|live score|current price|latest version)\b") or (
-        matches(r"\b(?:today|right now|currently|latest|yesterday)\b")
+        matches(r"\b(?:today|right now|current|currently|latest|yesterday|tomorrow|as of now|recent|live)\b")
         and matches(r"\b(?:what|who|when|where|happened|news|price|rate|score|events?|updates?|version|forecast|president|release)\b")
     ):
         return "web", ""

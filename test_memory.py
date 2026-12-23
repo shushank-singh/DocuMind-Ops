@@ -40,6 +40,39 @@ class MemoryTests(unittest.TestCase):
         self.addCleanup(self.a.close)
         self.addCleanup(self.b.close)
 
+    def test_auto_search_from_browser_direct_and_api(self):
+        question = "okay i want to know how many parameter have gpt 6.3 astra and gemeni argon"
+        chat = self.send(self.a, "Hello")
+        suggestion = self.a.post(f"/chats/{chat}/task", data={"content": question}).json()
+        self.assertEqual(suggestion["task"], "web")
+        with patch("app.main.answer_web", return_value={"reply": "From search", "sources": [],
+                                                       "input_tokens": 1, "output_tokens": 2}) as web:
+            for mode in ("auto", suggestion["task"]):
+                response = self.a.post(f"/chats/{chat}/send", headers={"Accept": "application/json"},
+                                       data={"content": question, "response_mode": mode})
+                self.assertEqual(response.json()["response_mode"], "web")
+            for _ in range(2):
+                result = self.a.post("/api/ask", json={"question": question}).json()
+                self.assertEqual(result["answer"], "From search")
+                self.assertFalse(result["cached"])
+            self.assertEqual(web.call_count, 4)
+
+    def test_clock_uses_browser_offset_without_model_or_search(self):
+        from datetime import datetime, timezone
+        with patch("app.tasks.datetime") as clock, patch("app.main.answer_web") as web:
+            instant = datetime(2026, 12, 22, 21, tzinfo=timezone.utc)
+            clock.now.side_effect = lambda zone: instant.astimezone(zone)
+            response = self.a.post("/chats/0/send", headers={"Accept": "application/x-ndjson, application/json"},
+                                    data={"content": "today date", "utc_offset": 330}).json()
+            self.assertIn("23 December 2026", response["reply"])
+            self.a.post(f"/chats/{response['chat_id']}/regenerate", data={"utc_offset": 330}, follow_redirects=False)
+            for q in ("today date", "what's today's date?", "what day is it today?", "current date"):
+                result = self.a.post("/api/ask", json={"question": q, "utc_offset": -300}).json()
+                self.assertIn("22 December 2026", result["answer"])
+                self.assertFalse(result["cached"])
+            self.model.assert_not_called()
+            web.assert_not_called()
+
     @patch.dict("os.environ", {"TAVILY_API_KEY": "test-key"})
     @patch("app.web_search.urlopen")
     def test_web_search(self, fetch):

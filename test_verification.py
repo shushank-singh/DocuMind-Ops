@@ -41,6 +41,18 @@ def test_single_batched_review_and_outage():
 
 @patch.dict("os.environ", {"TAVILY_API_KEY": "fake"})
 @patch("app.web_search.search")
+def test_web_keeps_only_checked_points(search):
+    search.return_value = [dict(id=1, title="Hours", url="https://example.org", content="Open for 5 hours")]
+    model = Mock()
+    model.generate_reply.return_value = {"reply": "Open for 5 hours [1].\nParking is free."}
+    result = answer_web(model, "Opening hours?")
+    assert "Open for 5 hours" in result["reply"]
+    assert "Parking" not in result["reply"]
+    assert "only verify" in result["reply"]
+
+
+@patch.dict("os.environ", {"TAVILY_API_KEY": "fake"})
+@patch("app.web_search.search")
 def test_web_rejects_invented_number_but_keeps_links(search):
     search.return_value = [dict(id=1, title="Hours", url="https://example.org", content="Open for 5 hours")]
     model = Mock()

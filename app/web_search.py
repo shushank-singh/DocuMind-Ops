@@ -7,7 +7,7 @@ from http.client import HTTPException
 from urllib.error import HTTPError
 from urllib.parse import quote, urlsplit
 from urllib.request import Request, urlopen
-from app.verification import verify_claims
+from app.verification import CITE, verify_claims
 
 
 def search(question, key):
@@ -50,7 +50,8 @@ def answer_web(model, question, **options):
     if not key:
         return unavailable("Web search is disabled. Set TAVILY_API_KEY on the server to enable it.")
     try:
-        hits = search(question, key)
+        query = re.sub(r"\bgemeni\b", "Gemini", question, flags=re.I)
+        hits = search(query, key)
     except HTTPError as exc:
         if exc.code in (401, 403):
             return unavailable("Tavily denied access. Check the server's TAVILY_API_KEY.")
@@ -73,8 +74,12 @@ def answer_web(model, question, **options):
         title = re.sub(r"([\\\[\]<>*_~$&|\x60])", r"\\\1", hit["title"])
         url = quote(hit["url"], safe=":/?#@!&'+,;=%~-._")
         links.append(f"- [{hit['id']} · {title}](<{url}>)")
-    answer = result["reply"].strip()
+    lines = [line.strip() for line in result["reply"].splitlines() if line.strip()]
+    cited = [line for line in lines if CITE.search(line)]
+    answer = "\n".join(cited)
     if not verify_claims(model, result, answer, {str(h["id"]): h["content"] for h in hits}):
         answer = "I couldn't verify the answer against the search excerpts. You can check the links below."
+    elif len(cited) != len(lines):
+        answer += "\n\nI could only verify the points above from these results."
     reply = answer + "\n\n**Sources**\n\n" + "\n".join(links)
     return {**result, "reply": reply, "sources": sources}
